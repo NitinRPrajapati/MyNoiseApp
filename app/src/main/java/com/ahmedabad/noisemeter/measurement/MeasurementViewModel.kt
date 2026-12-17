@@ -22,6 +22,7 @@ import com.ahmedabad.noisemeter.location.LocationState
 import com.ahmedabad.noisemeter.location.LocationTracker
 import com.ahmedabad.noisemeter.location.TrackPoint
 import com.ahmedabad.noisemeter.location.extendedWith
+import com.ahmedabad.noisemeter.storage.MeasurementJournal
 import com.ahmedabad.noisemeter.storage.MeasurementRecord
 import com.ahmedabad.noisemeter.storage.MeasurementStore
 import com.ahmedabad.noisemeter.storage.deviceDetails
@@ -68,10 +69,8 @@ private fun parseHeight(text: String): Double? =
 /** A measurement in progress, with the conditions it was started under. */
 private class ActiveMeasurement(
     val session: MeasurementSession,
-    val mode: SamplingMode,
-    val calibration: Calibration?,
-    val heightM: Double,
-    val startedMillis: Long,
+    val journal: MeasurementJournal,
+    val recordOf: (List<RecordedSample>) -> MeasurementRecord,
 )
 
 class MeasurementViewModel(application: Application) : AndroidViewModel(application) {
@@ -97,6 +96,15 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
     private var finished: MeasurementRecord? = null
     private var writeJob: Job? = null
     private var reminderPending = true
+
+    init {
+        viewModelScope.launch {
+            if (store.recover().await() == 0) return@launch
+            _state.update {
+                if (it.phase == Phase.IDLE && it.message == null) it.copy(message = R.string.message_recovered) else it
+            }
+        }
+    }
 
     fun selectMode(mode: SamplingMode) = _state.update { it.copy(mode = mode) }
 
@@ -141,14 +149,31 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
             SampleTag(System.currentTimeMillis(), here.fix, here.headingDeg, here.heldCorrectly)
         }
         finished = null
-        active = ActiveMeasurement(session, before.mode, calibration, heightM, System.currentTimeMillis())
+        val startedMillis = System.currentTimeMillis()
+        val recordOf = { samples: List<RecordedSample> ->
+            MeasurementRecord(
+                samples = samples,
+                bands = ThirdOctaveBand.forSampleRate(Microphone.SAMPLE_RATE),
+                mode = before.mode,
+                inputPath = microphone.inputPath,
+                calibration = calibration,
+                heightM = heightM,
+                startedMillis = startedMillis,
+                area = before.area, // cannot be changed while measuring
+                device = deviceDetails(getApplication()),
+            )
+        }
+        val started = ActiveMeasurement(
+            session, store.openJournal(startedMillis, session::samplesFrom, recordOf), recordOf,
+        )
+        active = started
         _state.value = cleared(before).copy(phase = Phase.RUNNING)
-        launchCapture(session)
+        launchCapture(started)
     }
 
     fun resume() {
-        val current = active?.session ?: return
-        current.onCaptureRestarted()
+        val current = active ?: return
+        current.session.onCaptureRestarted()
         _state.update { it.copy(phase = Phase.RUNNING, message = null) }
         launchCapture(current)
     }
@@ -160,6 +185,7 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun stop() {
+        val ended = active
         val record = finish()
         finished = record
         _state.update {
@@ -178,7 +204,7 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
             }
             _state.update { if (it.result === record.results) it.copy(chart = chart) else it }
         }
-        write({ store.save(record) }) { saved ->
+        write({ store.save(record, ended?.journal) }) { saved ->
             _state.update {
                 // Another measurement may have been started in the meantime.
                 if (it.result !== record.results) return@update it
@@ -193,18 +219,7 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
         val ended = active ?: return null
         active = null
         val samples = ended.session.samples
-        if (samples.isEmpty()) return null
-        return MeasurementRecord(
-            samples = samples,
-            bands = ThirdOctaveBand.forSampleRate(Microphone.SAMPLE_RATE),
-            mode = ended.mode,
-            inputPath = microphone.inputPath,
-            calibration = ended.calibration,
-            heightM = ended.heightM,
-            startedMillis = ended.startedMillis,
-            area = _state.value.area,
-            device = deviceDetails(getApplication()),
-        )
+        return if (samples.isEmpty()) null else ended.recordOf(samples)
     }
 
     /** Removes the results of a finished measurement. */
@@ -227,15 +242,19 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
 
     override fun onCleared() {
         locationTracker.stop()
-        finish()?.let(store::save) // the app was closed without pressing Stop
+        val ended = active
+        finish()?.let { store.save(it, ended?.journal) } // the app was closed without pressing Stop
     }
 
-    private fun launchCapture(target: MeasurementSession) {
+    private fun launchCapture(current: ActiveMeasurement) {
+        val target = current.session
         val previous = captureJob
         val sampleMillis = _state.value.mode.durationMillis
         captureJob = viewModelScope.launch {
             previous?.cancelAndJoin() // the microphone must be released before it is reopened
             val failure = microphone.captureInto(target) { reading ->
+                // Not on this thread, where a slow disk would hold up the microphone.
+                viewModelScope.launch(Dispatchers.IO) { current.journal.catchUp() }
                 val fix = location.value.fix
                 val (firstIndex, samples) = target.recent(LIVE_SPAN_MILLIS / sampleMillis)
                 val chart = liveChart(samples, firstIndex, sampleMillis)

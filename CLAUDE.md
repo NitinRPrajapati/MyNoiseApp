@@ -74,7 +74,7 @@ Stop → `MeasurementRecord` → `MeasurementStore.save` writes one folder per m
 - Files use `Locale.ROOT` and empty cells for unknown values. Sample times mark the end of each sample.
 - `height_above_ground_m` is typed by the user (default 1.5); `gps_altitude_m` is a different quantity.
 - The `measurements` folder name is repeated in `res/xml` (FileProvider paths and cloud backup exclusions).
-- Samples are only in memory until Stop, so a process killed in the background loses the measurement.
+- While measuring, `MeasurementJournal` appends new samples every 0.5 s to a hidden binary file in the same folder. `save` deletes it after success; `recover` (at launch) turns any left by a killed process into a normal saved measurement. Change its `VERSION` whenever the format changes, and add new `RecordedSample` or `MeasurementRecord` inputs to it.
 
 ## Charts package
 

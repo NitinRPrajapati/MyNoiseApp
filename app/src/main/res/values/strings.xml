@@ -69,6 +69,7 @@
     <string name="height_range">Between 0 and 100 m</string>
     <string name="message_saving">Saving…</string>
     <string name="message_saved">Saved on this phone.</string>
+    <string name="message_recovered">Your last measurement was interrupted. It is now in Saved measurements, up to the moment it stopped.</string>
     <string name="message_save_failed">This measurement could not be saved. The phone\'s storage may be full.</string>
     <string name="saved_title">Saved measurements</string>
     <string name="saved_empty">Nothing here yet. Each measurement is saved when you press Stop.</string>

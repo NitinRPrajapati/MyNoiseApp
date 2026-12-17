@@ -46,6 +46,10 @@ class MeasurementSession(
     /** Recorded samples at the chosen sampling duration, offset included. */
     val samples: List<RecordedSample> @Synchronized get() = recorded.toList()
 
+    /** Recorded samples from index [first] to the latest. */
+    @Synchronized
+    fun samplesFrom(first: Int): List<RecordedSample> = recorded.drop(first)
+
     /** The last [count] samples at most, and the index of the first of them. */
     @Synchronized
     fun recent(count: Int): IndexedValue<List<LevelSample>> =

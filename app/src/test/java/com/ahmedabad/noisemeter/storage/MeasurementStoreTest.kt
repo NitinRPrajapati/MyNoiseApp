@@ -10,6 +10,7 @@ import com.ahmedabad.noisemeter.location.GeoFix
 import com.ahmedabad.noisemeter.measurement.InputPath
 import com.ahmedabad.noisemeter.measurement.RecordedSample
 import com.ahmedabad.noisemeter.measurement.SampleTag
+import java.io.File
 import java.time.ZoneId
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
@@ -149,6 +150,73 @@ class MeasurementStoreTest {
         store.delete(saved)
         assertTrue(runBlocking { store.updateInfo(changed).await() })
         assertTrue(store.list().isEmpty())
+    }
+
+    /** Writes [record]'s journal, and copies it to a new folder as if the app had been restarted there. */
+    private fun interrupted(record: MeasurementRecord): File {
+        val running = temporary.newFolder()
+        var available = 1
+        val journal = MeasurementStore(running).openJournal(
+            record.startedMillis, { record.samples.subList(it, available) },
+        ) { record }
+        journal.catchUp()
+        available = record.samples.size
+        journal.catchUp()
+        journal.catchUp() // nothing new
+        assertEquals(0, runBlocking { MeasurementStore(running).recover().await() }) // still running
+        return temporary.newFolder().also { running.copyRecursively(it, overwrite = true) }
+    }
+
+    @Test
+    fun interruptedMeasurement_isRecoveredWithIdenticalFiles() {
+        val calibration = Calibration(CalibrationMethod.CLASS_1_METER, 70.0, 73.5, InputPath.UNPROCESSED, started)
+        val record = record(calibration = calibration)
+        val root = interrupted(record)
+        val store = MeasurementStore(root)
+        assertTrue(store.list().isEmpty())
+        assertEquals(1, runBlocking { store.recover().await() })
+
+        val saved = store.list().single()
+        assertEquals(rows(record::writeCsv), saved.csv.readLines())
+        assertEquals(rows(record::writeInfo), saved.info.readLines())
+        assertEquals(listOf(saved.folder), root.listFiles()!!.toList())
+        assertEquals(0, runBlocking { store.recover().await() })
+    }
+
+    @Test
+    fun recovery_dropsACutOffSampleAndUnreadableJournals() {
+        val root = interrupted(record())
+        val journal = root.listFiles()!!.single()
+        val bytes = journal.readBytes()
+        journal.writeBytes(bytes.copyOf(bytes.size - 5))
+        File(root, ".journal_1").writeBytes(bytes.copyOf(20))
+        File(root, ".journal_2").writeBytes(ByteArray(0))
+        val store = MeasurementStore(root)
+        assertEquals(1, runBlocking { store.recover().await() })
+        assertEquals(2000L, store.list().single().durationMillis)
+        assertEquals(1, root.listFiles()!!.size)
+    }
+
+    @Test
+    fun recovery_doesNotRepeatAMeasurementThatWasSaved() {
+        val root = interrupted(record())
+        val store = MeasurementStore(root)
+        runBlocking { store.save(record()).await() }
+        assertEquals(0, runBlocking { store.recover().await() })
+        assertEquals(1, root.listFiles()!!.size)
+    }
+
+    @Test
+    fun save_completesAndThenDeletesTheJournal() {
+        val root = temporary.newFolder()
+        val store = MeasurementStore(root)
+        val record = record()
+        val journal = store.openJournal(started, { record.samples.drop(it) }) { record }
+        journal.catchUp()
+        assertEquals(1, root.listFiles()!!.size)
+        assertTrue(runBlocking { store.save(record, journal).await() })
+        journal.catchUp() // a late call must not bring it back
+        assertEquals(listOf(store.list().single().folder), root.listFiles()!!.toList())
     }
 
     @Test

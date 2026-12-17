@@ -171,4 +171,5 @@
     <string name="guide_walk_text">Walk quietly and stay below 5 km/h. Do not measure from a two-wheeler or car.</string>
     <string name="guide_still">In a quiet place, stand still</string>
     <string name="guide_still_text">Your footsteps could be heard there. To cover more places, stop and take a separate measurement at each one.</string>
+    <string name="developed_by">Developed by: Nitin Prajapati\nAssistant Professor, VGEC</string>
 </resources>

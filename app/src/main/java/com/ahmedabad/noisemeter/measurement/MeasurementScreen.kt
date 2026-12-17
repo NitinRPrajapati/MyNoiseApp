@@ -280,6 +280,11 @@ private fun MeasurementContent(
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
         )
+        Text(
+            stringResource(R.string.developed_by),
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

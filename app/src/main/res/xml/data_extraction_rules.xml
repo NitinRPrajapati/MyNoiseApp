@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and higher. The calibration gain is only valid on the phone it was measured with.
+     Measurements hold location history and can exceed the cloud backup size limit. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="calibration.xml" />
+        <exclude domain="file" path="measurements/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="calibration.xml" />
+    </device-transfer>
+</data-extraction-rules>

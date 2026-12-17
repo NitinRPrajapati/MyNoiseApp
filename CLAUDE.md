@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 MyNoiseApp is an Android app for citizen noise-pollution measurement: LAeq from the phone's primary microphone, tagged with location and assessed against Indian CPCB limits. The full specification is `docs/requirement.md`; read the relevant numbered items before building a feature.
 
-**Current state:** the acoustic calculations and live measurement (microphone, start/pause/resume/stop, results), calibration against a sound level meter, GPS/compass tagging with a live map, saving/exporting measurements, charts (level, spectrum, spectrogram), comparison with CPCB limits, WHO health effects, and the measurement quality score work. Two noise indices (see Acoustics package), user guidance (spec items 16-24) and the server connection are not built yet. Update this file as that changes.
+**Current state:** the acoustic calculations and live measurement (microphone, start/pause/resume/stop, results), calibration against a sound level meter, GPS/compass tagging with a live map, saving/exporting measurements, charts (level, spectrum, spectrogram), comparison with CPCB limits, WHO health effects, the measurement quality score and user guidance (spec items 16-24) work. Two noise indices (see Acoustics package) and the server connection are not built yet. Update this file as that changes.
 
 ## Commands
 
@@ -42,7 +42,7 @@ Pure Kotlin with no Android imports, so it runs in JVM tests. Flow: audio chunks
 
 ## Measurement package
 
-`Microphone` (capture) → `LeqSampler` → `MeasurementSession` (accumulates) → `MeasurementViewModel` (`StateFlow`) → `MeasurementScreen`. `MainActivity` switches between the measurement, calibration and saved screens and reports when the app is hidden. `captureInto` is the capture loop shared by both features.
+`Microphone` (capture) → `LeqSampler` → `MeasurementSession` (accumulates) → `MeasurementViewModel` (`StateFlow`) → `MeasurementScreen`. `MainActivity` switches between the measurement, calibration, saved and guidance screens and reports when the app is hidden. `captureInto` is the capture loop shared by both features.
 
 - `LeqSampler` always runs in FAST mode here; `MeasurementSession` builds slow samples from eight 0.125 s blocks, so the display can refresh every 0.5 s in both modes.
 - `InputPath.nominalOffsetDb` converts digital level to an *estimated* dB SPL using the sensitivity in Android's Compatibility Definition. `MeasurementSession` adds its offset to every level: nominal offset + calibration gain when measuring, nominal offset only when calibrating, so an old gain never leaks into a new one.
@@ -94,6 +94,10 @@ Stop → `MeasurementRecord` → `MeasurementStore.save` writes one folder per m
 - `assessQuality` gives one `QualityFinding` per factor; the score is 10 minus the points lost, at least 1. The weights are the app's own choice, because the spec gives none. Duration is an extra factor based on spec item 24.
 - `isHeldCorrectly` only detects a phone that is face down or upside down. It cannot tell an upright phone in a pocket from one in a hand.
 - The area can be changed after Stop; `MeasurementStore.updateInfo` then rewrites the info file.
+
+## Guidance package
+
+- `GuidanceScreen` is static text covering spec items 16-24. Keep its 30 s, 5 km/h and phone position advice in step with `assessQuality` and `isHeldCorrectly`.
 
 ## Domain constraints from the spec
 

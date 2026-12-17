@@ -18,13 +18,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ahmedabad.noisemeter.calibration.CalibrationScreen
 import com.ahmedabad.noisemeter.calibration.CalibrationViewModel
+import com.ahmedabad.noisemeter.guidance.GuidanceScreen
 import com.ahmedabad.noisemeter.measurement.MeasurementScreen
 import com.ahmedabad.noisemeter.measurement.MeasurementViewModel
 import com.ahmedabad.noisemeter.storage.SavedScreen
 import com.ahmedabad.noisemeter.storage.SavedViewModel
 import com.ahmedabad.noisemeter.ui.theme.MyNoiseAppTheme
 
-private enum class Screen { MEASURE, CALIBRATE, SAVED }
+private enum class Screen { MEASURE, CALIBRATE, SAVED, GUIDANCE }
 
 class MainActivity : ComponentActivity() {
     private val measurement: MeasurementViewModel by viewModels()
@@ -59,11 +60,13 @@ class MainActivity : ComponentActivity() {
                             onClose = { screen = Screen.MEASURE },
                             modifier = modifier,
                         )
+                        Screen.GUIDANCE -> GuidanceScreen(onClose = { screen = Screen.MEASURE }, modifier = modifier)
                         Screen.MEASURE -> MeasurementScreen(
                             viewModel = measurement,
                             calibration = calibrationState.saved,
                             onCalibrate = { screen = Screen.CALIBRATE },
                             onOpenSaved = { screen = Screen.SAVED },
+                            onOpenGuidance = { screen = Screen.GUIDANCE },
                             modifier = modifier,
                         )
                     }

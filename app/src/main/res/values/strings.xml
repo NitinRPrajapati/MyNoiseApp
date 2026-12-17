@@ -148,4 +148,26 @@
     <string name="finding_duration_ok">Measured for 30 seconds or longer</string>
     <string name="finding_duration_short">Shorter than 30 seconds</string>
     <string name="finding_duration_very_short">Shorter than 10 seconds</string>
+    <string name="guide_title">How to measure well</string>
+    <string name="guide_place">Choose the place and time</string>
+    <string name="guide_outdoors">Measure outdoors</string>
+    <string name="guide_outdoors_text">Stand outside, not inside a building.</string>
+    <string name="guide_weather">Avoid rain and wind</string>
+    <string name="guide_weather_text">Rain and wind make their own noise in the microphone, so the reading would be wrong.</string>
+    <string name="guide_phone">Hold the phone correctly</string>
+    <string name="guide_hand">Keep the phone in your hand</string>
+    <string name="guide_hand_text">Hold it upright or with the screen facing up.</string>
+    <string name="guide_pocket">Do not measure from a pocket or bag</string>
+    <string name="guide_pocket_text">Cloth muffles the sound and rubs against the phone.</string>
+    <string name="guide_microphone">Keep the microphone uncovered</string>
+    <string name="guide_microphone_text">It is usually at the bottom edge of the phone. Keep your fingers and the phone cover away from it.</string>
+    <string name="guide_measuring">While measuring</string>
+    <string name="guide_quiet">Make no noise yourself</string>
+    <string name="guide_quiet_text">Do not talk, play music or tap the phone.</string>
+    <string name="guide_duration">Measure for 30 seconds or longer</string>
+    <string name="guide_duration_text">One long measurement is better than several short ones.</string>
+    <string name="guide_walk">You can walk while measuring</string>
+    <string name="guide_walk_text">Walk quietly and stay below 5 km/h. Do not measure from a two-wheeler or car.</string>
+    <string name="guide_still">In a quiet place, stand still</string>
+    <string name="guide_still_text">Your footsteps could be heard there. To cover more places, stop and take a separate measurement at each one.</string>
 </resources>

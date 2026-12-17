@@ -69,6 +69,7 @@ fun MeasurementScreen(
     calibration: Calibration?,
     onCalibrate: () -> Unit,
     onOpenSaved: () -> Unit,
+    onOpenGuidance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
@@ -113,6 +114,7 @@ fun MeasurementScreen(
             onStop = viewModel::stop,
             onCalibrate = onCalibrate,
             onOpenSaved = onOpenSaved,
+            onOpenGuidance = onOpenGuidance,
             modifier = contentModifier,
         )
     }
@@ -196,6 +198,7 @@ private fun MeasurementContent(
     onStop: () -> Unit,
     onCalibrate: () -> Unit,
     onOpenSaved: () -> Unit,
+    onOpenGuidance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val active = state.phase == Phase.RUNNING || state.phase == Phase.PAUSED
@@ -229,6 +232,8 @@ private fun MeasurementContent(
             }
             if (active) Button(onStop) { Text(stringResource(R.string.stop)) }
         }
+
+        if (!active) TextButton(onOpenGuidance) { Text(stringResource(R.string.guide_title)) }
 
         if (permissionDenied) PermissionDeniedNotice()
         state.message?.let { Text(stringResource(it), textAlign = TextAlign.Center) }
@@ -334,7 +339,7 @@ private fun FinishedPreview() {
             location = LocationState(permitted = true, headingDeg = 120),
             gainDb = 3.5,
             permissionDenied = false,
-            onHeightChange = {}, onSelectArea = {}, onOpenSaved = {},
+            onHeightChange = {}, onSelectArea = {}, onOpenSaved = {}, onOpenGuidance = {},
             onSelectMode = {}, onStart = {}, onPause = {}, onResume = {}, onStop = {}, onCalibrate = {}, onLocationPermissionResult = {},
         )
     }

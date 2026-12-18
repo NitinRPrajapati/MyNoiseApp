@@ -54,6 +54,9 @@ Pure Kotlin with no Android imports, so it runs in JVM tests. Flow: audio chunks
 
 - A `Calibration` is only valid for the phone and `InputPath` it was measured with. `CalibrationStore.load` ignores one from another input path, and `res/xml` excludes its preferences file from backup and device transfer. Keep those exclusions if the file is renamed.
 - Saving a calibration clears the finished measurement on screen, because its results used the previous gain.
+- A calibration holds one or more `CalibrationPoint`s (levels). The gain is their mean. `linearity` is `NOT_LINEAR` when the gains differ by more than 2 dB, a sign of automatic gain control or a limiter, and `LINEAR` only when the levels also span at least 15 dB. `NOT_LINEAR` costs quality points. Thresholds are judged on values rounded to 0.1 dB.
+- `CalibrationStore` still reads the single-level keys (`reference_db`, `device_db`) of calibrations saved before levels existed.
+- In `_info.csv`, `calibration_reference_db` and `calibration_phone_db` hold one value per level, separated by spaces.
 
 ## Location package
 

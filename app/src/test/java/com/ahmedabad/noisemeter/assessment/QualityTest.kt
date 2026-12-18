@@ -3,6 +3,7 @@ package com.ahmedabad.noisemeter.assessment
 import com.ahmedabad.noisemeter.assessment.QualityFinding.*
 import com.ahmedabad.noisemeter.calibration.Calibration
 import com.ahmedabad.noisemeter.calibration.CalibrationMethod
+import com.ahmedabad.noisemeter.calibration.CalibrationPoint
 import com.ahmedabad.noisemeter.location.GeoFix
 import com.ahmedabad.noisemeter.measurement.InputPath
 import com.ahmedabad.noisemeter.measurement.SampleTag
@@ -15,7 +16,7 @@ class QualityTest {
     private val now = 1_000 * day
 
     private fun calibrated(ageDays: Int) =
-        Calibration(CalibrationMethod.CLASS_1_METER, 70.0, 68.0, InputPath.UNPROCESSED, now - ageDays * day)
+        Calibration(CalibrationMethod.CLASS_1_METER, listOf(CalibrationPoint(70.0, 68.0)), InputPath.UNPROCESSED, now - ageDays * day)
 
     private fun tags(
         count: Int,
@@ -53,6 +54,14 @@ class QualityTest {
     fun calibration_costsMostWhenMissing() {
         assertEquals(6, assessQuality(tags(60), 60_000, null).score)
         assertEquals(9, assessQuality(tags(60), 60_000, calibrated(400)).score)
+        val notLinear = Calibration(
+            CalibrationMethod.CLASS_1_METER,
+            listOf(CalibrationPoint(55.0, 50.0), CalibrationPoint(85.0, 83.0)),
+            InputPath.VOICE_RECOGNITION,
+            now,
+        )
+        assertEquals(CALIBRATION_NOT_LINEAR, assessQuality(tags(60), 60_000, notLinear).findings.first())
+        assertEquals(8, assessQuality(tags(60), 60_000, notLinear).score)
     }
 
     @Test

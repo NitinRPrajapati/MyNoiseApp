@@ -6,6 +6,7 @@ import com.ahmedabad.noisemeter.acoustics.ThirdOctaveBand
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.calibration.Calibration
 import com.ahmedabad.noisemeter.calibration.CalibrationMethod
+import com.ahmedabad.noisemeter.calibration.CalibrationPoint
 import com.ahmedabad.noisemeter.location.GeoFix
 import com.ahmedabad.noisemeter.measurement.InputPath
 import com.ahmedabad.noisemeter.measurement.RecordedSample
@@ -103,7 +104,7 @@ class MeasurementStoreTest {
 
     @Test
     fun info_describesTheSession() {
-        val calibration = Calibration(CalibrationMethod.CLASS_1_METER, 70.0, 73.5, InputPath.UNPROCESSED, started)
+        val calibration = Calibration(CalibrationMethod.CLASS_1_METER, listOf(CalibrationPoint(70.0, 73.5)), InputPath.UNPROCESSED, started)
         val info = rows(record(calibration = calibration)::writeInfo)
         assertTrue("duration_s,3.000" in info)
         assertTrue("average_speed_mps,1.50" in info)
@@ -117,6 +118,8 @@ class MeasurementStoreTest {
         assertTrue("above_cpcb_limit_db,15.0" in info)
         assertTrue("calibration_method,CLASS_1_METER" in info)
         assertTrue("calibration_gain_db,-3.5" in info)
+        assertTrue("calibration_reference_db,70.0" in info)
+        assertTrue("calibration_linearity,NOT_CHECKED" in info)
         assertTrue("device_model,\"Model \"\"X\"\", 5G\"" in info)
     }
 
@@ -169,7 +172,12 @@ class MeasurementStoreTest {
 
     @Test
     fun interruptedMeasurement_isRecoveredWithIdenticalFiles() {
-        val calibration = Calibration(CalibrationMethod.CLASS_1_METER, 70.0, 73.5, InputPath.UNPROCESSED, started)
+        val calibration = Calibration(
+            CalibrationMethod.CLASS_1_METER,
+            listOf(CalibrationPoint(55.0, 58.5), CalibrationPoint(85.0, 88.2)),
+            InputPath.UNPROCESSED,
+            started,
+        )
         val record = record(calibration = calibration)
         val root = interrupted(record)
         val store = MeasurementStore(root)

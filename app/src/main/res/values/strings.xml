@@ -49,6 +49,16 @@
     <string name="calibration_too_short">That was too short. Please measure again for longer.</string>
     <string name="calibration_interrupted">Cancelled because the app was not on screen.</string>
     <string name="calibration_unsteady">The sound level changed a lot during the measurement, so the gain may be wrong. Measure again with a steadier sound.</string>
+    <string name="calibration_levels_hint">To check that the phone reads loud and quiet sound alike, measure two or three levels at least %1$d dB apart, for example 55, 70 and 85 dB. Keep the quietest well above the background noise.</string>
+    <string name="levels_added">Levels added</string>
+    <string name="level_row">Meter %1$s, phone %2$s dB: %3$s</string>
+    <string name="remove">Remove</string>
+    <string name="add_another_level">Add another level</string>
+    <string name="measure_next_level">Measure next level</string>
+    <string name="levels_checked">Levels, dB</string>
+    <string name="linearity_not_checked">Not yet checked across levels. Add levels at least %1$d dB apart to see whether the phone still adjusts loud or quiet sound.</string>
+    <string name="linearity_ok">The gains agree within %1$s dB from %2$s to %3$s dB: no sign of automatic gain control.</string>
+    <string name="linearity_failed">The gains differ by %1$s dB between levels, so the phone still adjusts the level of the sound (automatic gain control or a limiter). The saved gain is their average; readings far from the levels measured may be wrong. Check the meter readings, or measure again.</string>
     <string name="gain_unusual">This gain is unusually large. Check the meter reading and its settings before saving.</string>
     <string name="map_recentre">Follow me</string>
     <string name="map_attribution">OpenFreeMap © OpenMapTiles, data from OpenStreetMap</string>
@@ -130,6 +140,7 @@
     <string name="quality_good">good</string>
     <string name="quality_excellent">excellent</string>
     <string name="finding_calibrated">Phone calibrated</string>
+    <string name="finding_calibration_not_linear">Calibration gains differ between levels</string>
     <string name="finding_calibration_old">Calibration is more than a year old</string>
     <string name="finding_not_calibrated">Phone not calibrated</string>
     <string name="finding_gps_good">GPS accurate to 10 m or better</string>

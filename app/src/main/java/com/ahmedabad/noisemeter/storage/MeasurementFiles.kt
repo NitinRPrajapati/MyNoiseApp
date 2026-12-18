@@ -119,8 +119,11 @@ fun MeasurementRecord.writeInfo(out: Appendable) {
         "calibrated" to (calibration != null),
         "calibration_method" to calibration?.method?.name,
         "calibration_gain_db" to calibration?.gainDb?.fixed(1),
-        "calibration_reference_db" to calibration?.referenceDb?.fixed(1),
-        "calibration_phone_db" to calibration?.deviceDb?.fixed(1),
+        // One value per level, separated by spaces, in the order measured.
+        "calibration_reference_db" to calibration?.points?.joinToString(" ") { it.referenceDb.fixed(1).toString() },
+        "calibration_phone_db" to calibration?.points?.joinToString(" ") { it.deviceDb.fixed(1).toString() },
+        "calibration_gain_spread_db" to calibration?.gainSpreadDb?.fixed(1),
+        "calibration_linearity" to calibration?.linearity?.name,
         "calibration_utc" to calibration?.let { utc(it.epochMillis) },
         "audio_input" to inputPath.name,
     ) + device

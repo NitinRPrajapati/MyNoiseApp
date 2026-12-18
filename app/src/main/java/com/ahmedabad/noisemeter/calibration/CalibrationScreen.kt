@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -82,19 +84,30 @@ fun CalibrationScreen(
 
         Text(stringResource(R.string.calibration_step_measure), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.calibration_instructions, CalibrationViewModel.MIN_SECONDS))
+        Text(stringResource(R.string.calibration_levels_hint, MIN_LEVEL_RANGE_DB.toInt()))
+        if (state.points.isNotEmpty()) AddedLevels(state.points, viewModel::removePoint)
         if (state.recording) {
             ValueRow(stringResource(R.string.duration), formatDuration(state.reading?.elapsedMillis ?: 0))
             ValueRow(stringResource(R.string.phone_laeq), formatDb(state.reading?.laeqDb))
             Button(viewModel::finishComparison) { Text(stringResource(R.string.stop)) }
         } else {
             Button({ permission.runWithPermission(viewModel::startComparison) }) {
-                Text(stringResource(if (state.deviceDb == null) R.string.start else R.string.measure_again))
+                Text(
+                    stringResource(
+                        when {
+                            state.deviceDb != null -> R.string.measure_again
+                            state.points.isNotEmpty() -> R.string.measure_next_level
+                            else -> R.string.start
+                        },
+                    ),
+                )
             }
         }
         if (permission.denied) PermissionDeniedNotice()
         state.message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
 
-        state.deviceDb?.let { deviceDb ->
+        val deviceDb = state.deviceDb
+        if (deviceDb != null) {
             if (state.unsteady) {
                 Text(stringResource(R.string.calibration_unsteady), color = MaterialTheme.colorScheme.error)
             }
@@ -117,16 +130,35 @@ fun CalibrationScreen(
                 if (abs(gain) > UNUSUAL_GAIN_DB) {
                     Text(stringResource(R.string.gain_unusual), color = MaterialTheme.colorScheme.error)
                 }
+                LinearityCheck(state.points + CalibrationPoint(reference, deviceDb))
             }
-            Button(
-                onClick = {
-                    reference?.let {
-                        viewModel.save(method, it)
-                        onSaved()
-                    }
-                },
-                enabled = reference != null,
-            ) { Text(stringResource(R.string.save_calibration)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        reference?.let {
+                            viewModel.addPoint(it)
+                            referenceText = ""
+                        }
+                    },
+                    enabled = reference != null,
+                ) { Text(stringResource(R.string.add_another_level)) }
+                Button(
+                    onClick = {
+                        reference?.let {
+                            viewModel.save(method, it)
+                            onSaved()
+                        }
+                    },
+                    enabled = reference != null,
+                ) { Text(stringResource(R.string.save_calibration)) }
+            }
+        } else if (state.points.isNotEmpty() && !state.recording) {
+            // Between levels: the ones added so far can be saved without measuring another.
+            LinearityCheck(state.points)
+            Button({
+                viewModel.save(method, null)
+                onSaved()
+            }) { Text(stringResource(R.string.save_calibration)) }
         }
 
         TextButton(close) { Text(stringResource(R.string.back)) }
@@ -141,11 +173,66 @@ private fun SavedCalibration(calibration: Calibration) {
             ValueRow(stringResource(R.string.gain), formatGain(calibration.gainDb))
             ValueRow(stringResource(R.string.reference), methodName(calibration.method))
             ValueRow(
+                stringResource(R.string.levels_checked),
+                calibration.points.joinToString(", ") { formatDb(it.referenceDb) } + " dB",
+            )
+            LinearityCheck(calibration.points)
+            ValueRow(
                 stringResource(R.string.date),
                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                     .format(Date(calibration.epochMillis)),
             )
         }
+    }
+}
+
+/** The levels added to the calibration being made. */
+@Composable
+private fun AddedLevels(points: List<CalibrationPoint>, onRemove: (Int) -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.levels_added), style = MaterialTheme.typography.titleMedium)
+            points.forEachIndexed { i, point ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(
+                            R.string.level_row,
+                            formatDb(point.referenceDb),
+                            formatDb(point.deviceDb),
+                            formatGain(point.gainDb),
+                        ),
+                    )
+                    TextButton({ onRemove(i) }) { Text(stringResource(R.string.remove)) }
+                }
+            }
+        }
+    }
+}
+
+/** Whether the gains of [points] agree, or how to check it. */
+@Composable
+private fun LinearityCheck(points: List<CalibrationPoint>) {
+    when (points.linearity) {
+        Linearity.NOT_CHECKED -> Text(
+            stringResource(R.string.linearity_not_checked, MIN_LEVEL_RANGE_DB.toInt()),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Linearity.LINEAR -> Text(
+            stringResource(
+                R.string.linearity_ok,
+                formatDb(points.gainSpreadDb),
+                formatDb(points.minOf { it.referenceDb }),
+                formatDb(points.maxOf { it.referenceDb }),
+            ),
+        )
+        Linearity.NOT_LINEAR -> Text(
+            stringResource(R.string.linearity_failed, formatDb(points.gainSpreadDb)),
+            color = MaterialTheme.colorScheme.error,
+        )
     }
 }
 

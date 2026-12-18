@@ -1,6 +1,7 @@
 package com.ahmedabad.noisemeter.assessment
 
 import com.ahmedabad.noisemeter.calibration.Calibration
+import com.ahmedabad.noisemeter.calibration.Linearity
 import com.ahmedabad.noisemeter.measurement.SampleTag
 
 enum class QualityFactor { CALIBRATION, GPS, SPEED, POSITION, DURATION }
@@ -12,6 +13,7 @@ enum class QualityFactor { CALIBRATION, GPS, SPEED, POSITION, DURATION }
 enum class QualityFinding(val factor: QualityFactor, val pointsLost: Int) {
     CALIBRATED(QualityFactor.CALIBRATION, 0),
     CALIBRATION_OLD(QualityFactor.CALIBRATION, 1),
+    CALIBRATION_NOT_LINEAR(QualityFactor.CALIBRATION, 2),
     NOT_CALIBRATED(QualityFactor.CALIBRATION, 4),
 
     GPS_GOOD(QualityFactor.GPS, 0),
@@ -65,6 +67,7 @@ fun assessQuality(samples: List<SampleTag>, durationMillis: Long, calibration: C
 
 private fun calibrationFinding(calibration: Calibration?, measuredMillis: Long) = when {
     calibration == null -> QualityFinding.NOT_CALIBRATED
+    calibration.linearity == Linearity.NOT_LINEAR -> QualityFinding.CALIBRATION_NOT_LINEAR
     measuredMillis - calibration.epochMillis > CALIBRATION_MAX_AGE_MILLIS -> QualityFinding.CALIBRATION_OLD
     else -> QualityFinding.CALIBRATED
 }

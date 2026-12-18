@@ -52,6 +52,7 @@ private fun QualityRating.label(): Int = when (this) {
 private fun QualityFinding.text(): Int = when (this) {
     QualityFinding.CALIBRATED -> R.string.finding_calibrated
     QualityFinding.CALIBRATION_OLD -> R.string.finding_calibration_old
+    QualityFinding.CALIBRATION_NOT_LINEAR -> R.string.finding_calibration_not_linear
     QualityFinding.NOT_CALIBRATED -> R.string.finding_not_calibrated
     QualityFinding.GPS_GOOD -> R.string.finding_gps_good
     QualityFinding.GPS_FAIR -> R.string.finding_gps_fair

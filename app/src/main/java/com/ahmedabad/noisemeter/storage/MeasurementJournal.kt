@@ -6,6 +6,7 @@ import com.ahmedabad.noisemeter.acoustics.ThirdOctaveBand
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.calibration.Calibration
 import com.ahmedabad.noisemeter.calibration.CalibrationMethod
+import com.ahmedabad.noisemeter.calibration.CalibrationPoint
 import com.ahmedabad.noisemeter.location.GeoFix
 import com.ahmedabad.noisemeter.measurement.InputPath
 import com.ahmedabad.noisemeter.measurement.RecordedSample
@@ -85,7 +86,7 @@ class MeasurementJournal internal constructor(
     }
 }
 
-private const val VERSION = 1
+private const val VERSION = 2
 
 /**
  * Reads a journal, leaving out a last sample that was cut off. Null if it holds no complete sample or
@@ -109,8 +110,11 @@ private fun DataOutputStream.writeHeader(record: MeasurementRecord) {
     writeUTF(record.inputPath.name)
     writeOptional(record.calibration) {
         writeUTF(it.method.name)
-        writeDouble(it.referenceDb)
-        writeDouble(it.deviceDb)
+        writeInt(it.points.size)
+        for (point in it.points) {
+            writeDouble(point.referenceDb)
+            writeDouble(point.deviceDb)
+        }
         writeUTF(it.inputPath.name)
         writeLong(it.epochMillis)
     }
@@ -136,7 +140,10 @@ private fun DataInputStream.readRecord(): MeasurementRecord? {
     val inputPath = InputPath.valueOf(readUTF())
     val calibration = readOptional {
         Calibration(
-            CalibrationMethod.valueOf(readUTF()), readDouble(), readDouble(), InputPath.valueOf(readUTF()), readLong(),
+            CalibrationMethod.valueOf(readUTF()),
+            List(readInt()) { CalibrationPoint(readDouble(), readDouble()) },
+            InputPath.valueOf(readUTF()),
+            readLong(),
         )
     }
     val heightM = readDouble()

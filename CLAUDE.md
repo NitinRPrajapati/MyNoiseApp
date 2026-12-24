@@ -96,10 +96,11 @@ Stop → `MeasurementRecord` → `MeasurementStore.save` writes one folder per m
 
 ## Charts package
 
-`MeasurementSession.recent` → `liveChart` (last 30 s, every 0.5 s), or `wholeChart` after Stop → `ChartData` in the UI state → `LevelChart`, `SpectrumChart`, `SpectrogramChart`, shown in tabs on Measure, below the map, which has its own section.
+`MeasurementSession.recent` → `liveChart` (last 30 s, every 0.5 s), or `wholeChart` after Stop → `ChartData` in the UI state → `LevelChart`, `SpectrumChart`, `SpectrogramChart`. Measure has four buttons below the Leq reading (Map, Time, Spectrum, Spectrogram); each opens `PlotScreen` (`Route.Plot`), live while measuring and the whole measurement after Stop. Result shows the four plots inline (its map ignores touch so the page scrolls), each with a Full screen button; for a saved measurement they are rebuilt from the samples CSV (band columns, positions), so no file format changed.
 
 - Drawn with Compose `Canvas`; there is no chart library.
 - The time axis counts measured time, so pauses take no space.
+- `PlotView`/`PlotInput` draw any of the four plots from either source. `TrackMap` shows a finished measurement's points framed to fit; `NoiseMap` follows the phone live.
 - `liveChart` covers the last 30 s. `wholeChart` condenses long measurements to `MAX_COLUMNS`, keeping each column's minimum and maximum.
 - The level chart has a fixed 20-100 dB axis, a dashed line at the CPCB limit and a solid line at LAeq so far. The spectrogram's colour range (20-90 dB, plasma scale with a legend) is fixed so that measurements can be compared. The level chart is A-weighted; the other two are unweighted.
 

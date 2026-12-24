@@ -19,6 +19,14 @@ enum class Tab(@param:StringRes val label: Int) {
     MORE(R.string.nav_more),
 }
 
+/** The four plots, each opened in its own page. */
+enum class PlotKind(@param:StringRes val label: Int) {
+    MAP(R.string.tab_map),
+    TIME(R.string.tab_time),
+    SPECTRUM(R.string.tab_spectrum),
+    SPECTROGRAM(R.string.tab_spectrogram),
+}
+
 /** A page. Each tab's first page is its root; the others are inner pages with a back arrow. */
 sealed interface Route {
     data object Measure : Route
@@ -26,6 +34,13 @@ sealed interface Route {
 
     /** @property folder a saved measurement's folder, or null for the one just finished. */
     data class Result(val folder: String?) : Route
+
+    /**
+     * One plot on a page of its own. With [fromResult] false it follows the measurement on Measure, live
+     * while it runs; otherwise it shows the Result page's measurement: a saved [folder], or with a null
+     * folder the one just finished.
+     */
+    data class Plot(val kind: PlotKind, val fromResult: Boolean, val folder: String?) : Route
     data object Saved : Route
     data object Calibrate : Route
     data object CalibrationPoint : Route
@@ -53,15 +68,20 @@ sealed interface Route {
 
         internal fun encode(route: Route): String = when (route) {
             is Result -> RESULT + (route.folder ?: "")
+            is Plot -> PLOT + route.kind.name + ":" + route.fromResult + ":" + (route.folder ?: "")
             else -> route.toString()
         }
 
         internal fun decode(text: String): Route? = when {
             text.startsWith(RESULT) -> Result(text.removePrefix(RESULT).ifEmpty { null })
+            text.startsWith(PLOT) -> text.removePrefix(PLOT).split(":", limit = 3).takeIf { it.size == 3 }?.let { (kind, fromResult, folder) ->
+                PlotKind.entries.find { it.name == kind }?.let { Plot(it, fromResult.toBoolean(), folder.ifEmpty { null }) }
+            }
             else -> SIMPLE.find { it.toString() == text }
         }
 
         private const val RESULT = "Result:"
+        private const val PLOT = "Plot:"
     }
 }
 

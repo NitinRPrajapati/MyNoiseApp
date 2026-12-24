@@ -45,6 +45,16 @@ import com.ahmedabad.noisemeter.measurement.MeasurementViewModel
 import com.ahmedabad.noisemeter.measurement.NewMeasurementScreen
 import com.ahmedabad.noisemeter.results.ResultDetails
 import com.ahmedabad.noisemeter.results.ResultScreen
+import com.ahmedabad.noisemeter.results.plotInput
+import com.ahmedabad.noisemeter.charts.PlotInput
+import com.ahmedabad.noisemeter.charts.PlotScreen
+import com.ahmedabad.noisemeter.assessment.LimitPeriod
+import com.ahmedabad.noisemeter.location.NoiseMap
+import com.ahmedabad.noisemeter.measurement.BANDS
+import com.ahmedabad.noisemeter.ui.PlotKind
+import com.ahmedabad.noisemeter.ui.formatDate
+import com.ahmedabad.noisemeter.ui.formatDuration
+import com.ahmedabad.noisemeter.ui.formatTime
 import com.ahmedabad.noisemeter.settings.AppSettings
 import com.ahmedabad.noisemeter.storage.SavedScreen
 import com.ahmedabad.noisemeter.storage.SavedViewModel
@@ -126,6 +136,7 @@ private fun Destination(
             onCalibrate = { navigator.select(Tab.CALIBRATE) },
             onNewMeasurement = { navigator.push(Route.NewMeasurement) },
             onResult = { navigator.push(Route.Result(null)) },
+            onOpenPlot = { navigator.push(Route.Plot(it, fromResult = false, folder = null)) },
             modifier = modifier,
         )
         Route.NewMeasurement -> NewMeasurementScreen(
@@ -136,7 +147,19 @@ private fun Destination(
             onBack = back,
             modifier = modifier,
         )
-        is Route.Result -> ResultRoute(route, measurement, saved, back, modifier)
+        is Route.Result -> ResultRoute(
+            route,
+            measurement,
+            saved,
+            onOpenPlot = { navigator.push(Route.Plot(it, fromResult = true, folder = route.folder)) },
+            onBack = back,
+            modifier = modifier,
+        )
+        is Route.Plot -> if (route.fromResult) {
+            ResultPlotRoute(route, measurement, saved, back, modifier)
+        } else {
+            MeasurePlotRoute(route.kind, measurement, back, modifier)
+        }
         Route.Saved -> SavedScreen(viewModel = saved, onOpen = { navigator.push(Route.Result(it)) }, modifier = modifier)
         Route.Calibrate -> CalibrationScreen(
             viewModel = calibration,
@@ -178,37 +201,84 @@ private fun Destination(
     }
 }
 
+/** A measurement for the Result page: one saved in [folder], or with a null folder the one just finished. */
+private class LoadedResult(val details: ResultDetails?, val emptyText: String, val live: Boolean)
+
+@Composable
+private fun loadResult(folder: String?, measurement: MeasurementViewModel, saved: SavedViewModel): LoadedResult {
+    if (folder == null) {
+        val state by measurement.state.collectAsState()
+        val record = state.record
+        val details = remember(record, state.saved, state.chart) { record?.let { ResultDetails.of(it, state.saved, state.chart) } }
+        return LoadedResult(details, stringResource(R.string.result_gone), live = true)
+    }
+    val state by saved.state.collectAsState()
+    LaunchedEffect(folder) { saved.open(folder) }
+    val opened = state.openedDetails?.takeIf { state.opened == folder }
+    val details = remember(opened) { opened?.let(ResultDetails::of) }
+    return LoadedResult(details, stringResource(if (state.loading) R.string.loading else R.string.result_unreadable), live = false)
+}
+
 @Composable
 private fun ResultRoute(
     route: Route.Result,
     measurement: MeasurementViewModel,
     saved: SavedViewModel,
+    onOpenPlot: (PlotKind) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
-    val folder = route.folder
-    if (folder == null) {
-        val state by measurement.state.collectAsState()
-        val record = state.record
-        ResultScreen(
-            details = remember(record, state.saved) { record?.let { ResultDetails.of(it, state.saved) } },
-            emptyText = stringResource(R.string.result_gone),
-            onSelectArea = measurement::selectArea,
-            savingText = state.message?.takeIf { state.saved == null }?.let { stringResource(it) },
-            onBack = onBack,
-            modifier = modifier,
-        )
-    } else {
-        val state by saved.state.collectAsState()
-        LaunchedEffect(folder) { saved.open(folder) }
-        val details = state.openedDetails?.takeIf { state.opened == folder }
-        ResultScreen(
-            details = remember(details) { details?.let(ResultDetails::of) },
-            emptyText = stringResource(if (state.loading) R.string.loading else R.string.result_unreadable),
-            onSelectArea = null,
-            savingText = null,
-            onBack = onBack,
-            modifier = modifier,
-        )
+    val loaded = loadResult(route.folder, measurement, saved)
+    val state by measurement.state.collectAsState()
+    ResultScreen(
+        details = loaded.details,
+        emptyText = loaded.emptyText,
+        onSelectArea = if (loaded.live) measurement::selectArea else null,
+        savingText = if (loaded.live) state.message?.takeIf { state.saved == null }?.let { stringResource(it) } else null,
+        onBack = onBack,
+        modifier = modifier,
+        onOpenPlot = onOpenPlot,
+    )
+}
+
+/** A plot of the Result page's measurement, with its date, start and duration. */
+@Composable
+private fun ResultPlotRoute(route: Route.Plot, measurement: MeasurementViewModel, saved: SavedViewModel, onBack: () -> Unit, modifier: Modifier) {
+    val loaded = loadResult(route.folder, measurement, saved)
+    val details = loaded.details
+    if (details == null) {
+        PlotScreen(route.kind, null, PlotInput(null, emptyList(), null, null, loaded.emptyText) {}, onBack, modifier)
+        return
     }
+    val subtitle = listOfNotNull(
+        details.startedMillis?.let { formatDate(it) + " " + formatTime(it) },
+        details.durationMillis?.let { formatDuration(it) },
+    ).joinToString(" · ").ifEmpty { null }
+    PlotScreen(route.kind, subtitle, details.plotInput(interactive = true), onBack, modifier)
+}
+
+/**
+ * A plot of the measurement on Measure: the last 30 s and the phone's position while it runs, the whole
+ * measurement after Stop. It updates as the measurement does.
+ */
+@Composable
+private fun MeasurePlotRoute(kind: PlotKind, measurement: MeasurementViewModel, onBack: () -> Unit, modifier: Modifier) {
+    val state by measurement.state.collectAsState()
+    val location by measurement.location.collectAsState()
+    val active = state.phase == Phase.RUNNING || state.phase == Phase.PAUSED
+    val record = state.record.takeIf { state.phase == Phase.FINISHED }
+    val input = PlotInput(
+        chart = state.chart.takeIf { active || record != null },
+        bands = record?.bands ?: BANDS,
+        limitDb = state.area?.limitDb(record?.period ?: LimitPeriod.at(System.currentTimeMillis())),
+        laeqDb = record?.results?.laeq ?: state.reading?.laeqDb?.takeIf { active },
+        emptyText = null,
+        map = { NoiseMap(location, state.track, it) },
+    )
+    val subtitle = when {
+        active -> stringResource(if (kind == PlotKind.MAP) R.string.plot_live_map else R.string.plot_live)
+        record != null -> stringResource(R.string.plot_last_measurement)
+        else -> null
+    }
+    PlotScreen(kind, subtitle, input, onBack, modifier)
 }

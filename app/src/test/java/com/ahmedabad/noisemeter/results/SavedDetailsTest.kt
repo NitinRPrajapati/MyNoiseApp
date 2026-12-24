@@ -1,5 +1,6 @@
 package com.ahmedabad.noisemeter.results
 
+import com.ahmedabad.noisemeter.acoustics.ThirdOctaveBand
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.assessment.LimitPeriod
 import com.ahmedabad.noisemeter.assessment.NcClass
@@ -9,12 +10,14 @@ import com.ahmedabad.noisemeter.assessment.QualityFinding
 import com.ahmedabad.noisemeter.assessment.RneClass
 import com.ahmedabad.noisemeter.assessment.TniClass
 import com.ahmedabad.noisemeter.storage.SavedMeasurement
+import com.ahmedabad.noisemeter.storage.SavedPoint
 import com.ahmedabad.noisemeter.storage.SavedPosition
 import com.ahmedabad.noisemeter.storage.parseCsvLine
 import com.ahmedabad.noisemeter.storage.readDetails
 import com.ahmedabad.noisemeter.ui.LevelClass
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -116,5 +119,45 @@ class SavedDetailsTest {
         val repartition = fast.repartition!!
         assertEquals(listOf(0, 1, 0, 1, 0), LevelClass.entries.map { repartition.getValue(it) })
         assertEquals(66.0 / 65, fast.noiseExposureIndex!!, 1e-12)
+    }
+
+    @Test
+    fun savedSamples_giveEveryPlot() {
+        val saved = readDetails(saved(golden("golden_info.csv")))!!
+        // Two samples share one GPS fix; the third has none.
+        assertEquals(listOf(SavedPoint(SavedPosition(23.0225, 72.5714), 61.0)), saved.points)
+        assertEquals(ThirdOctaveBand.forSampleRate(48_000), saved.bands)
+        assertEquals(3, saved.bandLevels.size)
+        assertEquals(30.0, saved.bandLevels[0][0], 1e-9) // leq_20hz_db
+        assertEquals(60.0, saved.bandLevels[0][30], 1e-9) // leq_20000hz_db
+
+        val details = ResultDetails.of(saved)
+        val chart = details.chart!!
+        assertEquals(3, chart.columns.size)
+        assertEquals(3000L, chart.spanMillis) // 1 s samples
+        assertEquals(62.0, chart.columns[1].leqDb, 1e-9)
+        assertEquals(saved.bands, details.bands)
+        assertEquals(1, details.mapPoints.size)
+        assertFalse(details.chartPending)
+    }
+
+    @Test
+    fun missingBandColumns_leaveTheChartsEmpty() {
+        val csv = "sample,laeq_db,x_longitude,y_latitude\r\n1,61.0,72.5,23.0\r\n2,62.0,72.6,23.1\r\n"
+        val saved = readDetails(saved(golden("golden_info.csv"), csv))!!
+        assertEquals(0, saved.bandLevels.size)
+        val details = ResultDetails.of(saved)
+        assertNull(details.chart)
+        assertEquals(2, details.mapPoints.size) // the map does not need bands
+    }
+
+    @Test
+    fun aBadBandCell_leavesTheChartsEmptyButKeepsTheLevels() {
+        val lines = golden("golden.csv").split("\r\n").toMutableList()
+        lines[2] = lines[2].replaceAfterLast(",", "x")
+        val saved = readDetails(saved(golden("golden_info.csv"), lines.joinToString("\r\n")))!!
+        assertEquals(3, saved.levels.size)
+        assertEquals(0, saved.bandLevels.size)
+        assertNull(ResultDetails.of(saved).chart)
     }
 }

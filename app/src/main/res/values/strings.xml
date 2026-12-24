@@ -172,6 +172,16 @@
     <string name="nav_more">More</string>
     <!-- Measure -->
     <string name="tab_time">Time</string>
+    <string name="plots_title">Plots</string>
+    <string name="plot_full_screen">Full screen</string>
+    <string name="plot_preparing">Preparing the plots…</string>
+    <string name="plot_unreadable">Not available: the samples of this measurement could not be read.</string>
+    <string name="plot_live">Live: the last 30 seconds</string>
+    <string name="plot_live_map">Live: your position and the points measured so far</string>
+    <string name="plot_last_measurement">The last measurement, whole</string>
+    <string name="map_no_points">No GPS position was recorded</string>
+    <string name="laeq_last_measurement">LAeq of the last measurement</string>
+    <string name="laeq">LAeq</string>
     <string name="leq">Leq</string>
     <string name="unit_dba">dB(A)</string>
     <string name="lmin">Lmin</string>

@@ -55,6 +55,9 @@ import com.ahmedabad.noisemeter.assessment.QualityFinding
 import com.ahmedabad.noisemeter.assessment.QualitySection
 import com.ahmedabad.noisemeter.assessment.label
 import com.ahmedabad.noisemeter.assessment.limitDifferenceText
+import com.ahmedabad.noisemeter.charts.PlotInput
+import com.ahmedabad.noisemeter.charts.PlotView
+import com.ahmedabad.noisemeter.location.TrackMap
 import com.ahmedabad.noisemeter.storage.share
 import com.ahmedabad.noisemeter.storage.shareAll
 import com.ahmedabad.noisemeter.ui.BodyText
@@ -63,6 +66,7 @@ import com.ahmedabad.noisemeter.ui.InfoRow
 import com.ahmedabad.noisemeter.ui.LevelClass
 import com.ahmedabad.noisemeter.ui.LevelClassTag
 import com.ahmedabad.noisemeter.ui.Page
+import com.ahmedabad.noisemeter.ui.PlotKind
 import com.ahmedabad.noisemeter.ui.ReadingRow
 import com.ahmedabad.noisemeter.ui.Section
 import com.ahmedabad.noisemeter.ui.formatDate
@@ -88,6 +92,7 @@ fun ResultScreen(
     savingText: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPlot: (PlotKind) -> Unit = {},
 ) {
     val context = LocalContext.current
     val saved = details?.saved
@@ -110,6 +115,7 @@ fun ResultScreen(
         ResultContent(
             details,
             onSelectArea,
+            onOpenPlot,
             exports = {
                 Section(title = stringResource(R.string.export)) {
                     if (saved == null) {
@@ -131,7 +137,12 @@ fun ResultScreen(
 }
 
 @Composable
-private fun ResultContent(details: ResultDetails, onSelectArea: ((AreaType) -> Unit)?, exports: @Composable () -> Unit) {
+private fun ResultContent(
+    details: ResultDetails,
+    onSelectArea: ((AreaType) -> Unit)?,
+    onOpenPlot: (PlotKind) -> Unit,
+    exports: @Composable () -> Unit,
+) {
     var choosingArea by rememberSaveable { mutableStateOf(false) }
     var shownTable by rememberSaveable { mutableStateOf<InterpretedIndex?>(null) }
     if (choosingArea && onSelectArea != null) {
@@ -235,6 +246,17 @@ private fun ResultContent(details: ResultDetails, onSelectArea: ((AreaType) -> U
         }
     }
 
+    Section(title = stringResource(R.string.plots_title)) {
+        val input = details.plotInput(interactive = false)
+        for (kind in PlotKind.entries) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(kind.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                TextButton({ onOpenPlot(kind) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.plot_full_screen)) }
+            }
+            PlotView(kind, input, Modifier.fillMaxWidth().height(if (kind == PlotKind.MAP) 220.dp else 240.dp))
+        }
+    }
+
     details.laeqDb?.let { laeq -> details.period?.let { HealthSection(laeq, it) } }
         ?: Section(title = stringResource(R.string.health_heading)) { EmptyState(stringResource(R.string.health_unknown)) }
 
@@ -254,6 +276,20 @@ private fun ResultContent(details: ResultDetails, onSelectArea: ((AreaType) -> U
         InterpretationDialog(index, current) { shownTable = null }
     }
 }
+
+/**
+ * The plots of this measurement. With [interactive] false the map ignores touch, so that the page
+ * holding it still scrolls.
+ */
+@Composable
+fun ResultDetails.plotInput(interactive: Boolean): PlotInput = PlotInput(
+    chart = chart,
+    bands = bands,
+    limitDb = limitDb,
+    laeqDb = laeqDb,
+    emptyText = stringResource(if (chartPending) R.string.plot_preparing else R.string.plot_unreadable),
+    map = { modifier -> TrackMap(mapPoints, modifier, interactive) },
+)
 
 /**
  * An index with its value and interpretation class; tapping opens the index's table. Without a value

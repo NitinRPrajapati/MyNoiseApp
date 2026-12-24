@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
@@ -82,7 +83,7 @@ private val LABELLED_HZ = setOf(31.5, 125.0, 500.0, 2000.0, 8000.0)
  * @param laeqDb the measurement's LAeq so far, drawn as a solid line.
  */
 @Composable
-fun LevelChart(data: ChartData?, modifier: Modifier = Modifier, limitDb: Int? = null, laeqDb: Double? = null) {
+fun LevelChart(data: ChartData?, modifier: Modifier = Modifier, limitDb: Int? = null, laeqDb: Double? = null, emptyText: String? = null) {
     val touch = remember { Touch() }
     val touched = data?.columnAt(touch.fraction?.x)
     val caption = when {
@@ -90,7 +91,7 @@ fun LevelChart(data: ChartData?, modifier: Modifier = Modifier, limitDb: Int? = 
         data?.condensed == true -> stringResource(R.string.chart_level_condensed)
         else -> stringResource(R.string.leq_label)
     }
-    ChartFrame(data, caption, R.string.tab_level, modifier) { chart ->
+    ChartFrame(data, caption, R.string.tab_level, modifier, emptyText) { chart ->
         val style = chartStyle()
         val axis = LEVEL_AXIS
         Canvas(Modifier.fillMaxSize().readTouch(touch)) {
@@ -139,7 +140,7 @@ fun LevelChart(data: ChartData?, modifier: Modifier = Modifier, limitDb: Int? = 
 
 /** Level of every 1/3-octave band. */
 @Composable
-fun SpectrumChart(data: ChartData?, bands: List<ThirdOctaveBand>, modifier: Modifier = Modifier) {
+fun SpectrumChart(data: ChartData?, bands: List<ThirdOctaveBand>, modifier: Modifier = Modifier, emptyText: String? = null) {
     val touch = remember { Touch() }
     val touched = touch.fraction?.let { (it.x * bands.size).toInt().coerceIn(bands.indices) }
     val caption = when {
@@ -147,7 +148,7 @@ fun SpectrumChart(data: ChartData?, bands: List<ThirdOctaveBand>, modifier: Modi
         data?.whole == true -> stringResource(R.string.chart_spectrum_whole)
         else -> stringResource(R.string.chart_spectrum_live)
     }
-    ChartFrame(data, caption, R.string.tab_spectrum, modifier) { chart ->
+    ChartFrame(data, caption, R.string.tab_spectrum, modifier, emptyText) { chart ->
         val style = chartStyle()
         Canvas(Modifier.fillMaxSize().readTouch(touch)) {
             val axis = 0..max(80, ceil(chart.spectrumDb.max() / 20).toInt() * 20)
@@ -176,7 +177,7 @@ fun SpectrumChart(data: ChartData?, bands: List<ThirdOctaveBand>, modifier: Modi
 
 /** Band levels against time, with the level shown as colour. */
 @Composable
-fun SpectrogramChart(data: ChartData?, bands: List<ThirdOctaveBand>, modifier: Modifier = Modifier) {
+fun SpectrogramChart(data: ChartData?, bands: List<ThirdOctaveBand>, modifier: Modifier = Modifier, emptyText: String? = null) {
     val touch = remember { Touch() }
     val column = data?.columnAt(touch.fraction?.x)
     val band = touch.fraction?.let { ((1 - it.y) * bands.size).toInt().coerceIn(bands.indices) }
@@ -185,7 +186,7 @@ fun SpectrogramChart(data: ChartData?, bands: List<ThirdOctaveBand>, modifier: M
     } else {
         stringResource(R.string.chart_spectrogram)
     }
-    ChartFrame(data, caption, R.string.tab_spectrogram, modifier, legend = { RampLegend() }) { chart ->
+    ChartFrame(data, caption, R.string.tab_spectrogram, modifier, emptyText, legend = { RampLegend() }) { chart ->
         val style = chartStyle()
         val image = remember(chart, style.ramp) { spectrogramImage(chart, style.ramp) }
         Canvas(Modifier.fillMaxSize().readTouch(touch)) {
@@ -246,6 +247,7 @@ private fun ChartFrame(
     caption: String,
     nameRes: Int,
     modifier: Modifier,
+    emptyText: String? = null,
     legend: @Composable () -> Unit = {},
     plot: @Composable (ChartData) -> Unit,
 ) {
@@ -256,7 +258,7 @@ private fun ChartFrame(
     ) {
         if (data == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.chart_empty), style = MaterialTheme.typography.bodyMedium)
+                Text(emptyText ?: stringResource(R.string.chart_empty), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
         } else {
             Row(

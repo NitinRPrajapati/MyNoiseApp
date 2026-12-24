@@ -1,13 +1,11 @@
 package com.ahmedabad.noisemeter.measurement
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -15,11 +13,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,19 +39,16 @@ import com.ahmedabad.noisemeter.assessment.LimitPeriod
 import com.ahmedabad.noisemeter.calibration.Calibration
 import com.ahmedabad.noisemeter.calibration.CalibrationMethod
 import com.ahmedabad.noisemeter.calibration.CalibrationPoint
-import com.ahmedabad.noisemeter.charts.LevelChart
-import com.ahmedabad.noisemeter.charts.SpectrogramChart
-import com.ahmedabad.noisemeter.charts.SpectrumChart
 import com.ahmedabad.noisemeter.charts.liveChart
 import com.ahmedabad.noisemeter.location.GeoFix
 import com.ahmedabad.noisemeter.location.LocationNotice
 import com.ahmedabad.noisemeter.location.LocationReadings
 import com.ahmedabad.noisemeter.location.LocationState
-import com.ahmedabad.noisemeter.location.NoiseMap
 import com.ahmedabad.noisemeter.ui.BodyText
 import com.ahmedabad.noisemeter.ui.KeepScreenOn
 import com.ahmedabad.noisemeter.ui.LevelBar
 import com.ahmedabad.noisemeter.ui.Page
+import com.ahmedabad.noisemeter.ui.PlotKind
 import com.ahmedabad.noisemeter.ui.PermissionDeniedNotice
 import com.ahmedabad.noisemeter.ui.Section
 import com.ahmedabad.noisemeter.ui.WarningBand
@@ -78,6 +71,7 @@ fun MeasurementScreen(
     onCalibrate: () -> Unit,
     onNewMeasurement: () -> Unit,
     onResult: () -> Unit,
+    onOpenPlot: (PlotKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
@@ -117,14 +111,9 @@ fun MeasurementScreen(
         },
         onCalibrate = onCalibrate,
         onOpenResult = onResult,
+        onOpenPlot = onOpenPlot,
         modifier = modifier,
     )
-}
-
-private enum class ViewTab(@param:StringRes val label: Int) {
-    TIME(R.string.tab_time),
-    SPECTRUM(R.string.tab_spectrum),
-    SPECTROGRAM(R.string.tab_spectrogram),
 }
 
 internal val BANDS = ThirdOctaveBand.forSampleRate(Microphone.SAMPLE_RATE)
@@ -146,6 +135,7 @@ internal fun MeasurementContent(
     onStop: () -> Unit,
     onCalibrate: () -> Unit,
     onOpenResult: () -> Unit,
+    onOpenPlot: (PlotKind) -> Unit,
     modifier: Modifier = Modifier,
     permissionDenied: Boolean = false,
 ) {
@@ -161,6 +151,7 @@ internal fun MeasurementContent(
         Section {
             ModeAndState(state, active, onSelectMode)
             LiveLevel(state, limitDb)
+            PlotButtons(onOpenPlot)
         }
 
         Warnings(state, location, nowMillis)
@@ -171,12 +162,6 @@ internal fun MeasurementContent(
                 TextButton(onOpenResult, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.see_last_result)) }
             }
         }
-
-        Section(title = stringResource(R.string.tab_map)) {
-            NoiseMap(location, state.track, Modifier.fillMaxWidth().height(240.dp))
-        }
-
-        Charts(state, limitDb)
 
         Section {
             LocationReadings(location, state.heightM)
@@ -212,19 +197,29 @@ private fun ModeAndState(state: MeasurementUiState, active: Boolean, onSelectMod
             style = MaterialTheme.typography.titleMedium,
             color = if (state.phase == Phase.RUNNING) appColors.primary else appColors.secondaryText,
         )
-        Text(formatDuration(state.reading?.elapsedMillis ?: 0), style = ReadingMedium)
+        val elapsed = if (state.phase == Phase.FINISHED) state.record?.durationMillis else state.reading?.elapsedMillis
+        Text(formatDuration(elapsed ?: 0), style = ReadingMedium)
     }
 }
 
-/** "Leq", the live value, the level bar and Lmin, LAeq so far and Lmax. */
+/**
+ * "Leq", the live value, the level bar and Lmin, LAeq so far and Lmax. After Stop it keeps the last
+ * measurement's LAeq, Lmin and Lmax until the next one starts.
+ */
 @Composable
 private fun LiveLevel(state: MeasurementUiState, limitDb: Int?) {
     val live = state.phase == Phase.RUNNING || state.phase == Phase.PAUSED
     val reading = state.reading.takeIf { live }
+    val last = state.record?.results?.takeIf { state.phase == Phase.FINISHED }
+    val shownDb = reading?.leqDb ?: last?.laeq
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.leq), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(if (last != null) R.string.laeq_last_measurement else R.string.leq),
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+        )
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(formatDb(reading?.leqDb), style = ReadingHero, maxLines = 1)
+            Text(formatDb(shownDb), style = ReadingHero, maxLines = 1)
             Text(
                 stringResource(R.string.unit_dba),
                 Modifier.padding(bottom = 14.dp),
@@ -232,11 +227,27 @@ private fun LiveLevel(state: MeasurementUiState, limitDb: Int?) {
             )
         }
     }
-    LevelBar(reading?.leqDb, limitDb)
+    LevelBar(shownDb, limitDb)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Statistic(stringResource(R.string.lmin), state.minDb.takeIf { live })
-        Statistic(stringResource(R.string.laeq_so_far), reading?.laeqDb)
-        Statistic(stringResource(R.string.lmax), state.maxDb.takeIf { live })
+        Statistic(stringResource(R.string.lmin), if (last != null) last.min else state.minDb.takeIf { live })
+        Statistic(stringResource(if (last != null) R.string.laeq else R.string.laeq_so_far), last?.laeq ?: reading?.laeqDb)
+        Statistic(stringResource(R.string.lmax), if (last != null) last.max else state.maxDb.takeIf { live })
+    }
+}
+
+/** Map, Time, Spectrum and Spectrogram, two by two; each opens its plot on a page of its own. */
+@Composable
+private fun PlotButtons(onOpenPlot: (PlotKind) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (pair in PlotKind.entries.chunked(2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (kind in pair) {
+                    OutlinedButton({ onOpenPlot(kind) }, Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text(stringResource(kind.label), textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -263,32 +274,6 @@ private fun Warnings(state: MeasurementUiState, location: LocationState, nowMill
     }
     if (running && location.heldCorrectly == false) {
         WarningBand(stringResource(R.string.position_wrong), Icons.Filled.Warning)
-    }
-}
-
-/** Time, Spectrum and Spectrogram, one at a time. */
-@Composable
-private fun Charts(state: MeasurementUiState, limitDb: Int?) {
-    var selected by rememberSaveable { mutableStateOf(ViewTab.TIME) }
-    Section {
-        SecondaryScrollableTabRow(selected.ordinal, edgePadding = 0.dp, containerColor = appColors.surface) {
-            for (tab in ViewTab.entries) {
-                Tab(
-                    tab == selected,
-                    { selected = tab },
-                    Modifier.heightIn(min = 48.dp),
-                    text = { Text(stringResource(tab.label), maxLines = 1) },
-                )
-            }
-        }
-        // While measuring the charts show the last 30 s; after Stop the whole measurement is on Result.
-        val chart = state.chart.takeIf { state.phase != Phase.FINISHED }
-        val fill = Modifier.fillMaxWidth().height(260.dp)
-        when (selected) {
-            ViewTab.TIME -> LevelChart(chart, fill, limitDb = limitDb, laeqDb = state.reading?.laeqDb?.takeIf { chart != null })
-            ViewTab.SPECTRUM -> SpectrumChart(chart, BANDS, fill)
-            ViewTab.SPECTROGRAM -> SpectrogramChart(chart, BANDS, fill)
-        }
     }
 }
 
@@ -381,7 +366,7 @@ private fun MeasurementPreview(state: MeasurementUiState, dark: Boolean, gainDb:
             gainDb = gainDb,
             nowMillis = PreviewSamples.NOW,
             onLocationPermissionResult = {}, onSelectMode = {}, onStart = {}, onPause = {}, onResume = {},
-            onStop = {}, onCalibrate = {}, onOpenResult = {},
+            onStop = {}, onCalibrate = {}, onOpenResult = {}, onOpenPlot = {},
             modifier = Modifier.fillMaxSize(),
         )
     }

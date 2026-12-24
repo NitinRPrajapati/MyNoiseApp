@@ -1,5 +1,7 @@
 package com.ahmedabad.noisemeter.results
 
+import com.ahmedabad.noisemeter.acoustics.LevelSample
+import com.ahmedabad.noisemeter.acoustics.ThirdOctaveBand
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.assessment.LimitPeriod
 import com.ahmedabad.noisemeter.assessment.NcClass
@@ -16,6 +18,9 @@ import com.ahmedabad.noisemeter.assessment.nplClass
 import com.ahmedabad.noisemeter.assessment.tniClass
 import com.ahmedabad.noisemeter.assessment.differenceFromLimit
 import com.ahmedabad.noisemeter.assessment.noiseExposureIndex as neiOf
+import com.ahmedabad.noisemeter.charts.ChartData
+import com.ahmedabad.noisemeter.charts.wholeChart
+import com.ahmedabad.noisemeter.location.MapPoint
 import com.ahmedabad.noisemeter.storage.MeasurementRecord
 import com.ahmedabad.noisemeter.storage.SavedDetails
 import com.ahmedabad.noisemeter.storage.SavedMeasurement
@@ -29,6 +34,11 @@ import java.time.Instant
  * @property levels each sample's LAeq, in order.
  * @property samplingIntervalMillis the duration of each of [levels]; null if unknown.
  * @property saved where its files are; null until a new measurement has been saved.
+ * @property chart the whole measurement for the time, spectrum and spectrogram plots; null if its
+ *   samples or their band levels cannot be read, or (just after Stop) are still being condensed.
+ * @property bands the 1/3-octave bands of [chart].
+ * @property mapPoints where the samples were taken, with their LAeq, one per change of position.
+ * @property chartPending true just after Stop, until [chart] has been made.
  */
 class ResultDetails(
     val startedMillis: Long?,
@@ -50,6 +60,10 @@ class ResultDetails(
     val saved: SavedMeasurement?,
     val samplingIntervalMillis: Int?,
     private val savedScore: Int? = null,
+    val chart: ChartData? = null,
+    val bands: List<ThirdOctaveBand> = emptyList(),
+    val mapPoints: List<MapPoint> = emptyList(),
+    val chartPending: Boolean = false,
 ) {
     /** The score, also from files whose findings this version cannot read. */
     val qualityScore: Int? get() = quality?.score ?: savedScore
@@ -76,7 +90,8 @@ class ResultDetails(
     val rneInterpretation: RneClass? get() = repartition?.let { LevelClass.interpretRepartition(it) }
 
     companion object {
-        fun of(record: MeasurementRecord, saved: SavedMeasurement?): ResultDetails {
+        /** [chart] is the condensed whole measurement, which the measurement screen already made. */
+        fun of(record: MeasurementRecord, saved: SavedMeasurement?, chart: ChartData? = null): ResultDetails {
             val results = record.results
             return ResultDetails(
                 startedMillis = record.startedMillis,
@@ -97,10 +112,21 @@ class ResultDetails(
                 levels = DoubleArray(record.samples.size) { record.samples[it].level.laeqDb },
                 saved = saved,
                 samplingIntervalMillis = record.mode.durationMillis,
+                chart = chart,
+                chartPending = chart == null,
+                bands = record.bands,
+                mapPoints = record.samples.mapNotNull { sample ->
+                    sample.tag.fix?.let { MapPoint(it.latitude, it.longitude, sample.level.laeqDb) }
+                }.withoutRepeats(),
             )
         }
 
-        fun of(details: SavedDetails): ResultDetails = ResultDetails(
+        fun of(details: SavedDetails): ResultDetails {
+            val interval = details.number("sampling_interval_s")?.let { Math.round(it * 1000).toInt() }
+            return of(details, interval)
+        }
+
+        private fun of(details: SavedDetails, interval: Int?): ResultDetails = ResultDetails(
             startedMillis = details.info["started_utc"]?.let(::parseInstant),
             endedMillis = details.info["ended_utc"]?.let(::parseInstant),
             durationMillis = details.number("duration_s")?.let { (it * 1000).toLong() },
@@ -118,9 +144,22 @@ class ResultDetails(
             quality = details.info["quality_findings"]?.let(::parseQuality),
             levels = details.levels,
             saved = details.measurement,
-            samplingIntervalMillis = details.number("sampling_interval_s")?.let { Math.round(it * 1000).toInt() },
+            samplingIntervalMillis = interval,
             savedScore = details.info["quality_score"]?.toIntOrNull(),
+            chart = savedChart(details, interval),
+            bands = details.bands,
+            mapPoints = details.points.map { MapPoint(it.position.latitude, it.position.longitude, it.leqDb) },
         )
+
+        /** The whole measurement from its saved samples; null without band levels or a known interval. */
+        private fun savedChart(details: SavedDetails, interval: Int?): ChartData? {
+            if (interval == null || interval <= 0 || details.bandLevels.size != details.levels.size) return null
+            return wholeChart(List(details.levels.size) { LevelSample(details.levels[it], details.bandLevels[it]) }, interval)
+        }
+
+        /** One point per change of position: the GPS gives several samples the same fix. */
+        private fun List<MapPoint>.withoutRepeats(): List<MapPoint> =
+            filterIndexed { i, point -> i == 0 || this[i - 1].latitude != point.latitude || this[i - 1].longitude != point.longitude }
 
         private fun parseInstant(text: String): Long? = runCatching { Instant.parse(text).toEpochMilli() }.getOrNull()
 

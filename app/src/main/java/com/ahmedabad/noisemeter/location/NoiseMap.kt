@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,12 @@ private const val MARKERS = "markers"
 private const val LEQ = "leq"
 private const val LABEL = "label"
 private const val STREET_ZOOM = 16.0
+
+/**
+ * The closest a map framing several points zooms in. Points a few metres apart (one GPS fix wandering)
+ * would otherwise be framed past the zoom the map has detail for, leaving a blank background.
+ */
+private const val MAX_FRAME_ZOOM = 18.0
 private const val METRES_PER_DEGREE = 111_320.0
 private val INDIA = CameraPosition.Builder().target(LatLng(22.5, 79.0)).zoom(3.5).build()
 
@@ -163,6 +170,97 @@ fun NoiseMap(location: LocationState, track: List<TrackPoint>, modifier: Modifie
     }
 }
 
+/** A point of a finished measurement's walk, coloured by its LAeq. */
+data class MapPoint(val latitude: Double, val longitude: Double, val leqDb: Double)
+
+/**
+ * A finished measurement: its points coloured by level and framed so that all are in view, without
+ * the phone's live position. With [interactive] false the map ignores touch, so that a page holding
+ * it still scrolls.
+ */
+@Composable
+fun TrackMap(points: List<MapPoint>, modifier: Modifier = Modifier, interactive: Boolean = true) {
+    if (LocalInspectionMode.current) return MapPlaceholder(modifier, showLegend = points.isNotEmpty())
+    val framePadding = rememberFramePadding()
+    val mapView = rememberLifecycleMapView()
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val positionColor = appColors.primary.toArgb()
+
+    LaunchedEffect(mapView) {
+        mapView.addOnDidFailLoadingMapListener { failed = true }
+        mapView.getMapAsync { ready ->
+            ready.cameraPosition = INDIA
+            ready.uiSettings.isAttributionEnabled = false
+            ready.uiSettings.setAllGesturesEnabled(interactive)
+            ready.setStyle(Style.Builder().fromUri(STYLE_URL)) { loaded ->
+                loaded.addTrackLayers(positionColor)
+                failed = false
+                style = loaded
+            }
+            map = ready
+        }
+    }
+
+    LaunchedEffect(style, points) {
+        style?.getSourceAs<GeoJsonSource>(TRACK)?.setGeoJson(
+            FeatureCollection.fromFeatures(
+                points.map { point ->
+                    Feature.fromGeometry(Point.fromLngLat(point.longitude, point.latitude)).apply {
+                        addNumberProperty(LEQ, roundTenth(point.leqDb))
+                    }
+                },
+            ),
+        )
+        map?.frame(points.map { LatLng(it.latitude, it.longitude) }, framePadding)
+    }
+
+    Box(modifier) {
+        AndroidView({ mapView }, Modifier.fillMaxSize())
+        if (failed) MapFailed(Modifier.align(Alignment.Center))
+        if (points.isEmpty()) {
+            Text(
+                stringResource(R.string.map_no_points),
+                Modifier.align(Alignment.Center).overlay().padding(8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        MapFooter(Modifier.align(Alignment.BottomEnd), showLegend = points.isNotEmpty())
+    }
+}
+
+/**
+ * Margins, in pixels, kept clear around framed points: left, top, right, bottom. The bottom one is
+ * larger so that no point hides under the legend and the map credit.
+ */
+@Composable
+private fun rememberFramePadding(): IntArray {
+    val density = LocalDensity.current
+    return remember(density) {
+        with(density) { intArrayOf(32.dp.roundToPx(), 32.dp.roundToPx(), 32.dp.roundToPx(), 96.dp.roundToPx()) }
+    }
+}
+
+/** Moves the camera so that every point is in view, no closer than [MAX_FRAME_ZOOM]. */
+private fun MapLibreMap.frame(points: List<LatLng>, padding: IntArray) {
+    val distinct = points.distinct()
+    when (distinct.size) {
+        0 -> Unit
+        1 -> moveCamera(CameraUpdateFactory.newLatLngZoom(distinct[0], STREET_ZOOM))
+        else -> {
+            val bounds = LatLngBounds.Builder().includes(distinct).build()
+            val fitted = getCameraForLatLngBounds(bounds, padding)
+            val camera = if (fitted == null) {
+                CameraPosition.Builder().target(bounds.center).zoom(STREET_ZOOM).build()
+            } else {
+                CameraPosition.Builder(fitted).zoom(minOf(fitted.zoom, MAX_FRAME_ZOOM)).build()
+            }
+            moveCamera(CameraUpdateFactory.newCameraPosition(camera))
+        }
+    }
+}
+
 /** A saved measurement on the map: a coloured point labelled with its LAeq. */
 data class MeasurementMarker(val latitude: Double, val longitude: Double, val laeqDb: Double)
 
@@ -170,6 +268,7 @@ data class MeasurementMarker(val latitude: Double, val longitude: Double, val la
 @Composable
 fun MeasurementsMap(markers: List<MeasurementMarker>, modifier: Modifier = Modifier) {
     if (LocalInspectionMode.current) return MapPlaceholder(modifier, showLegend = markers.isNotEmpty())
+    val framePadding = rememberFramePadding()
     val mapView = rememberLifecycleMapView()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -202,19 +301,7 @@ fun MeasurementsMap(markers: List<MeasurementMarker>, modifier: Modifier = Modif
                 },
             ),
         )
-        val currentMap = map ?: return@LaunchedEffect
-        when (markers.size) {
-            0 -> Unit
-            1 -> currentMap.moveCamera(
-                CameraUpdateFactory.newLatLngZoom(LatLng(markers[0].latitude, markers[0].longitude), STREET_ZOOM),
-            )
-            else -> {
-                val bounds = LatLngBounds.Builder().apply {
-                    markers.forEach { include(LatLng(it.latitude, it.longitude)) }
-                }.build()
-                currentMap.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 96))
-            }
-        }
+        map?.frame(markers.map { LatLng(it.latitude, it.longitude) }, framePadding)
     }
 
     Box(modifier) {

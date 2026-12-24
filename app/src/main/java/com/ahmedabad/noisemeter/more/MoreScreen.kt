@@ -38,9 +38,6 @@ import com.ahmedabad.noisemeter.ui.Section
 import com.ahmedabad.noisemeter.ui.theme.MyNoiseAppTheme
 import com.ahmedabad.noisemeter.ui.theme.appColors
 
-/** Marks text the developer must still fill in; such values are never used as if they were real. */
-internal const val PLACEHOLDER_MARK = "TODO_PLACEHOLDER"
-
 private class MoreItem(@param:StringRes val title: Int, @param:StringRes val summary: Int, val route: Route?)
 
 private val ITEMS = listOf(
@@ -58,13 +55,13 @@ fun MoreScreen(onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val contact = stringResource(R.string.about_contact)
     val subject = stringResource(R.string.feedback_subject)
-    var noContact by rememberSaveable { mutableStateOf(false) }
-    if (noContact) {
+    var noEmailApp by rememberSaveable { mutableStateOf(false) }
+    if (noEmailApp) {
         AlertDialog(
-            onDismissRequest = { noContact = false },
+            onDismissRequest = { noEmailApp = false },
             title = { Text(stringResource(R.string.feedback_title)) },
-            text = { Text(stringResource(R.string.feedback_no_contact)) },
-            confirmButton = { TextButton({ noContact = false }) { Text(stringResource(R.string.ok)) } },
+            text = { Text(stringResource(R.string.feedback_no_email_app, contact)) },
+            confirmButton = { TextButton({ noEmailApp = false }) { Text(stringResource(R.string.ok)) } },
         )
     }
     Page(stringResource(R.string.nav_more), onBack = null, modifier = modifier) {
@@ -74,8 +71,6 @@ fun MoreScreen(onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
                 NavRow(item.title, item.summary) {
                     if (item.route != null) {
                         onOpen(item.route)
-                    } else if (PLACEHOLDER_MARK in contact) {
-                        noContact = true
                     } else {
                         val intent = Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
                             .putExtra(Intent.EXTRA_EMAIL, arrayOf(contact))
@@ -83,7 +78,7 @@ fun MoreScreen(onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
                         try {
                             context.startActivity(intent)
                         } catch (_: ActivityNotFoundException) {
-                            noContact = true
+                            noEmailApp = true
                         }
                     }
                 }

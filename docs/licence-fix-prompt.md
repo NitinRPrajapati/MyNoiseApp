@@ -1,6 +1,6 @@
 # Prompt: licence fixes before the Play Store
 
-Before pasting: commit your work, fill in the four values in square brackets, type `/clear` in Claude Code and switch to plan mode (Shift+Tab). Then paste everything below the line. This prompt has not been run on your code.
+Before pasting: commit your work, type `/clear` in Claude Code and switch to plan mode (Shift+Tab). Then paste everything below the line. This prompt has not been run on your code.
 
 ---
 
@@ -8,10 +8,10 @@ Fix the licence information in this app before its first Play Store release. Rea
 
 1. In strings.xml replace the four TODO_PLACEHOLDER values:
    - about_app_licence: GNU General Public License v3.0 (GPL-3.0-only)
-   - about_copyright_owner: © 2026 [COPYRIGHT OWNER]
-   - about_organisation: [ORGANISATION]
-   - about_contact: [CONTACT EMAIL]
-   On the About page add a link to the app's source code, [PUBLIC SOURCE CODE ADDRESS], and a way to read the full GPL text offline, taken from the LICENSE file.
+   - about_copyright_owner: © 2026 Nitin Prajapati
+   - about_organisation: none. Remove this string and its row on the About page.
+   - about_contact: nrp.prajapati@gmail.com
+   On the About page add a link to the app's source code, https://github.com/NitinRPrajapati/MyNoiseApp, and a way to read the full GPL text offline, taken from the LICENSE file.
 
 2. The generated licence list shows an unfilled template for BSD-2-Clause ("Copyright (c) <<var;name=copyright;...>>"). Using AboutLibraries' config folder (app/config), give org.maplibre.gl:android-sdk-opengl and org.maplibre.gl:maplibre-android-gestures their real licence texts with the real copyright lines, each copied from its own official repository (maplibre/maplibre-native, maplibre/maplibre-gestures-android). Do not invent a copyright line.
 

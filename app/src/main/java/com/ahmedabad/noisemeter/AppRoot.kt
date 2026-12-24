@@ -34,6 +34,7 @@ import com.ahmedabad.noisemeter.guidance.GuidanceScreen
 import com.ahmedabad.noisemeter.storage.deviceDetails
 import com.ahmedabad.noisemeter.measurement.Phase
 import com.ahmedabad.noisemeter.more.PrivacyScreen
+import com.ahmedabad.noisemeter.more.LicenceTextScreen
 import com.ahmedabad.noisemeter.more.LicencesScreen
 import com.ahmedabad.noisemeter.more.AboutScreen
 import com.ahmedabad.noisemeter.more.ThisPhoneScreen
@@ -195,8 +196,16 @@ private fun Destination(
             onBack = back,
             modifier = modifier,
         )
-        Route.About -> AboutScreen(onOpenLicences = { navigator.push(Route.Licences) }, onBack = back, modifier = modifier)
-        Route.Licences -> LicencesScreen(onBack = back, modifier = modifier)
+        Route.About -> AboutScreen(
+            onOpenLicences = { navigator.push(Route.Licences) },
+            onOpenAppLicence = { navigator.push(Route.AppLicence) },
+            onBack = back,
+            modifier = modifier,
+        )
+        Route.Licences -> LicencesScreen(onOpenMapLibreNative = { navigator.push(Route.MapLibreNativeLicences) }, onBack = back, modifier = modifier)
+        Route.AppLicence -> LicenceTextScreen(R.string.app_licence_title, R.raw.app_licence, onBack = back, modifier = modifier)
+        Route.MapLibreNativeLicences ->
+            LicenceTextScreen(R.string.maplibre_native_title, R.raw.maplibre_native_licences, onBack = back, modifier = modifier)
         Route.Privacy -> PrivacyScreen(onBack = back, modifier = modifier)
     }
 }

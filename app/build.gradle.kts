@@ -51,6 +51,32 @@ aboutLibraries {
     }
 }
 
+/** Copies the repository's LICENSE into a raw resource, so the app shows the one real copy offline. */
+abstract class CopyAppLicence : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val licence: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.file("raw/app_licence.txt").get().asFile
+        target.parentFile.mkdirs()
+        licence.get().asFile.copyTo(target, overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val copy = tasks.register<CopyAppLicence>("copy${variant.name.replaceFirstChar { it.uppercase() }}AppLicence") {
+            licence = rootProject.layout.projectDirectory.file("LICENSE")
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(copy, CopyAppLicence::outputDir)
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

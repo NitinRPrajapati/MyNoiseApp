@@ -343,7 +343,7 @@
     <string name="feedback_title">Send feedback</string>
     <string name="feedback_summary">Email the developer</string>
     <string name="feedback_subject">MyNoiseApp feedback</string>
-    <string name="feedback_no_contact">No contact address has been set for feedback yet.</string>
+    <string name="feedback_no_email_app">No email app was found on this phone. You can write to %1$s.</string>
     <!-- Settings -->
     <string name="settings_measuring">Measuring</string>
     <string name="setting_time_weighting">Default time weighting</string>
@@ -501,14 +501,14 @@
     <string name="about_licence_title">Licence and contact</string>
     <string name="about_app_licence_label">App licence</string>
     <string name="about_copyright_label">Copyright</string>
-    <string name="about_organisation_label">Organisation</string>
     <string name="about_contact_label">Contact</string>
-    <!-- Placeholders: the developer fills these in. Keep the TODO_PLACEHOLDER mark until then. -->
-    <string name="about_app_licence">TODO_PLACEHOLDER: app licence</string>
-    <string name="about_copyright_owner">TODO_PLACEHOLDER: copyright owner</string>
-    <string name="about_organisation">TODO_PLACEHOLDER: organisation</string>
-    <string name="about_contact">TODO_PLACEHOLDER: contact email</string>
-    <string name="placeholder_not_set">Not set yet (%1$s)</string>
+    <string name="about_app_licence">GNU General Public License v3.0 (GPL-3.0-only)</string>
+    <string name="about_copyright_owner">© 2026 Nitin Prajapati</string>
+    <string name="about_contact">nrp.prajapati@gmail.com</string>
+    <string name="about_source_link">Source code</string>
+    <string name="about_read_licence">Read the full licence</string>
+    <string name="app_licence_title">GNU General Public License</string>
+    <string name="maplibre_native_title">MapLibre Native: included software</string>
     <string name="about_open_source">Open-source software</string>
     <string name="about_open_source_text">The list is generated from the app\'s build dependencies, with the full licence texts, and works offline.</string>
     <string name="about_open_licences">Open-source licences</string>
@@ -518,7 +518,8 @@
     <string name="about_osm_text">Map data is available under the Open Database License (ODbL).</string>
     <string name="about_osm_link">OpenStreetMap copyright</string>
     <string name="about_odbl_link">Open Database License</string>
-    <string name="about_tiles">Map tiles: OpenFreeMap, © OpenMapTiles.</string>
+    <string name="about_tiles">Map tiles: OpenFreeMap, © OpenMapTiles. Map style: OSM Liberty, design under CC BY 4.0, from OpenFreeMap.</string>
+    <string name="about_cc_by_link">Creative Commons Attribution 4.0 (CC BY 4.0)</string>
     <string name="about_cpcb">Noise limits: Central Pollution Control Board, Noise Pollution (Regulation and Control) Rules, 2000.</string>
     <string name="about_who">Health effects: WHO Environmental Noise Guidelines for the European Region (2018), WHO Night Noise Guidelines for Europe (2009), and WHO safe listening advice.</string>
     <string name="about_disclaimer_title">Disclaimer</string>

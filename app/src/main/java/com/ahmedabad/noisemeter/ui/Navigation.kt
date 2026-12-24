@@ -51,12 +51,15 @@ sealed interface Route {
     data object ThisPhone : Route
     data object About : Route
     data object Licences : Route
+    data object AppLicence : Route
+    data object MapLibreNativeLicences : Route
     data object Privacy : Route
 
     companion object {
         private val SIMPLE = listOf(
             Measure, NewMeasurement, Saved, Calibrate, CalibrationPoint, More, Settings, HowToMeasure,
-            MethodsAndLimits, ThisPhone, About, Licences, Privacy,
+            MethodsAndLimits, ThisPhone, About, Licences,
+            AppLicence, MapLibreNativeLicences, Privacy,
         )
 
         fun root(tab: Tab): Route = when (tab) {

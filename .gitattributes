@@ -1,2 +1,4 @@
 # Golden export files are compared byte for byte: never convert their line endings.
 app/src/test/resources/golden/** -text
+# Bundled unchanged from maplibre-native.
+app/src/main/res/raw/maplibre_native_licences.md -text

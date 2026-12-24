@@ -8,10 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,7 +26,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.content.ContextCompat
 import com.ahmedabad.noisemeter.R
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
+import androidx.annotation.StringRes
+import com.ahmedabad.noisemeter.measurement.InputPath
 
 /** [runWithPermission] runs its action once microphone access is held, asking the user if necessary. */
 class MicrophonePermission(val denied: Boolean, val runWithPermission: (() -> Unit) -> Unit)
@@ -88,19 +89,21 @@ fun KeepScreenOn(enabled: Boolean) {
     }
 }
 
-@Composable
-fun ValueRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label)
-        Text(value)
-    }
-}
-
 fun formatDb(value: Double?): String =
     if (value == null) "--.-" else String.format(Locale.getDefault(), "%.1f", value)
 
 /** Always signed, e.g. "+3.5 dB". */
 fun formatGain(gainDb: Double): String = String.format(Locale.getDefault(), "%+.1f dB", gainDb)
+
+fun formatDate(epochMillis: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(epochMillis))
+
+fun formatTime(epochMillis: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMillis))
+
+@StringRes
+fun inputPathName(path: InputPath): Int = when (path) {
+    InputPath.UNPROCESSED -> R.string.source_unprocessed
+    InputPath.VOICE_RECOGNITION -> R.string.source_voice_recognition
+}
 
 fun formatDuration(millis: Long): String {
     val seconds = millis / 1000

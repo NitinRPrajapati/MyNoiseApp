@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -55,18 +55,19 @@ import com.ahmedabad.noisemeter.R
 import com.ahmedabad.noisemeter.acoustics.ThirdOctaveBand
 import com.ahmedabad.noisemeter.ui.formatDb
 import com.ahmedabad.noisemeter.ui.formatDuration
+import com.ahmedabad.noisemeter.ui.theme.appColors
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val LINE_LIGHT = Color(0xFF257DE0)
-private val LINE_DARK = Color(0xFF338CED)
-
-/** One hue from quiet to loud; reversed on dark backgrounds, so quiet always recedes. */
+/** The plasma scale, dark violet (quiet) to yellow (loud): perceptually even, readable without hue alone. */
 private val RAMP = listOf(
-    0xFFCCE3FD, 0xFF9DC8F7, 0xFF6AABF1, 0xFF338CED, 0xFF2370CD, 0xFF1757AC, 0xFF0E3D7E,
+    0xFF0D0887, 0xFF5302A3, 0xFF8B0AA5, 0xFFB83289, 0xFFDB5C68, 0xFFF48849, 0xFFFEBC2A, 0xFFF0F921,
 ).map { Color(it) }
+
+/** Fixed, so that measurements can be compared and the limit line stays in one place. */
+private val LEVEL_AXIS = 20..100
 
 /** Fixed, so that the colours of two measurements can be compared. Levels outside take the end colours. */
 private const val RAMP_LOW_DB = 20
@@ -74,9 +75,14 @@ private const val RAMP_HIGH_DB = 90
 
 private val LABELLED_HZ = setOf(31.5, 125.0, 500.0, 2000.0, 8000.0)
 
-/** Leq against time, like a paper chart recorder. */
+/**
+ * Leq against time, like a paper chart recorder, on a fixed 20 to 100 dB axis.
+ *
+ * @param limitDb drawn as a dashed line, if an area was chosen.
+ * @param laeqDb the measurement's LAeq so far, drawn as a solid line.
+ */
 @Composable
-fun LevelChart(data: ChartData?, modifier: Modifier = Modifier) {
+fun LevelChart(data: ChartData?, modifier: Modifier = Modifier, limitDb: Int? = null, laeqDb: Double? = null) {
     val touch = remember { Touch() }
     val touched = data?.columnAt(touch.fraction?.x)
     val caption = when {
@@ -86,11 +92,9 @@ fun LevelChart(data: ChartData?, modifier: Modifier = Modifier) {
     }
     ChartFrame(data, caption, R.string.tab_level, modifier) { chart ->
         val style = chartStyle()
-        val axis = remember(chart) {
-            levelAxis(chart.columns.minOf { it.minDb }, chart.columns.maxOf { it.maxDb })
-        }
+        val axis = LEVEL_AXIS
         Canvas(Modifier.fillMaxSize().readTouch(touch)) {
-            val step = if (axis.last - axis.first > 60) 20 else 10
+            val step = 20
             val plot = drawAxes(
                 style,
                 xTicks = chart.timeAxis(),
@@ -108,7 +112,20 @@ fun LevelChart(data: ChartData?, modifier: Modifier = Modifier) {
             }
             val line = Path()
             chart.columns.forEachIndexed { i, c -> if (i == 0) line.moveTo(x(i), y(c.leqDb)) else line.lineTo(x(i), y(c.leqDb)) }
-            drawPath(line, style.line, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+            clipRect(plot.left, plot.top, plot.right, plot.bottom) {
+                drawPath(line, style.line, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+            }
+            if (limitDb != null) {
+                val y = y(limitDb.toDouble())
+                drawLine(
+                    style.limit, Offset(plot.left, y), Offset(plot.right, y), 2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())),
+                )
+            }
+            if (laeqDb != null) {
+                val y = y(laeqDb)
+                drawLine(style.ink, Offset(plot.left, y), Offset(plot.right, y), 1.5.dp.toPx())
+            }
 
             if (touched != null) {
                 val point = Offset(x(touched), y(chart.columns[touched].leqDb))
@@ -217,7 +234,7 @@ private fun RampLegend() {
     val ramp = chartStyle().ramp
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("≤$RAMP_LOW_DB", style = MaterialTheme.typography.labelSmall)
-        Box(Modifier.size(56.dp, 10.dp).background(Brush.horizontalGradient(ramp)))
+        Box(Modifier.size(72.dp, 10.dp).background(Brush.horizontalGradient(ramp)))
         Text("≥$RAMP_HIGH_DB dB", style = MaterialTheme.typography.labelSmall)
     }
 }
@@ -257,6 +274,7 @@ private fun ChartFrame(
 
 private class ChartStyle(
     val line: Color,
+    val limit: Color,
     val ramp: List<Color>,
     val ink: Color,
     val surface: Color,
@@ -267,11 +285,12 @@ private class ChartStyle(
 
 @Composable
 private fun chartStyle(): ChartStyle {
-    val dark = isSystemInDarkTheme()
+    // The app's own theme, which may differ from the phone's.
     val colors = MaterialTheme.colorScheme
     return ChartStyle(
-        line = if (dark) LINE_DARK else LINE_LIGHT,
-        ramp = if (dark) DARK_RAMP else RAMP,
+        line = appColors.trace,
+        limit = appColors.overLimit,
+        ramp = RAMP,
         ink = colors.onSurface,
         surface = colors.surface,
         grid = colors.outlineVariant.copy(alpha = 0.6f),
@@ -279,8 +298,6 @@ private fun chartStyle(): ChartStyle {
         measurer = rememberTextMeasurer(),
     )
 }
-
-private val DARK_RAMP = RAMP.reversed()
 
 /** A labelled position along an axis, from 0 (left or bottom) to 1. */
 private class Tick(val fraction: Float, val label: String)

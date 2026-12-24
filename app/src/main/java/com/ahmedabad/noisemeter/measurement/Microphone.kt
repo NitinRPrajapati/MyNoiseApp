@@ -33,16 +33,13 @@ class MicrophoneException(message: String, cause: Throwable? = null) : IOExcepti
 /** Only digital zeros are arriving: the mic is blocked by a privacy switch or used by another app. */
 class MicrophoneSilencedException : IOException("Microphone delivers only silence")
 
-/** Captures the built-in microphone with as little processing as the device allows. */
-class Microphone(context: Context) {
+/**
+ * Captures the built-in microphone with as little processing as the device allows.
+ *
+ * @param inputPath one of [availableInputPaths]; each needs its own calibration.
+ */
+class Microphone(context: Context, val inputPath: InputPath) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
-
-    val inputPath: InputPath =
-        if (audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true") {
-            InputPath.UNPROCESSED
-        } else {
-            InputPath.VOICE_RECOGNITION
-        }
 
     /**
      * Records until cancelled, calling [onChunk] on a background thread. The array is reused between
@@ -110,6 +107,17 @@ class Microphone(context: Context) {
 
     companion object {
         const val SAMPLE_RATE = 48_000
+
+        /** The sources this phone offers, best first: UNPROCESSED only where the phone declares it. */
+        fun availableInputPaths(context: Context): List<InputPath> {
+            val audioManager = context.getSystemService(AudioManager::class.java)
+            val unprocessed = audioManager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+            return if (unprocessed) InputPath.entries else listOf(InputPath.VOICE_RECOGNITION)
+        }
+
+        /** [preferred] if this phone offers it, otherwise the best source it has. */
+        fun resolveInputPath(context: Context, preferred: InputPath?): InputPath =
+            availableInputPaths(context).let { available -> preferred?.takeIf { it in available } ?: available.first() }
         private const val CHUNKS_PER_SECOND = 10
         private const val MAX_SILENT_CHUNKS = 10
     }

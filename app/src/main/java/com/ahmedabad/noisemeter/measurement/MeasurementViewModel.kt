@@ -1,9 +1,7 @@
 package com.ahmedabad.noisemeter.measurement
 
 import android.app.Application
-import android.content.Context
 import androidx.annotation.StringRes
-import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ahmedabad.noisemeter.R
@@ -25,6 +23,8 @@ import com.ahmedabad.noisemeter.location.extendedWith
 import com.ahmedabad.noisemeter.storage.MeasurementJournal
 import com.ahmedabad.noisemeter.storage.MeasurementRecord
 import com.ahmedabad.noisemeter.storage.MeasurementStore
+import com.ahmedabad.noisemeter.storage.SavedMeasurement
+import com.ahmedabad.noisemeter.settings.AppSettings
 import com.ahmedabad.noisemeter.storage.deviceDetails
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -39,12 +39,24 @@ import kotlinx.coroutines.withContext
 
 enum class Phase { IDLE, RUNNING, PAUSED, FINISHED }
 
-/** @property period whether the day or night limit applies to the levels shown. */
+/**
+ * @property period whether the day or night limit applies to the levels shown.
+ * @property minDb lowest completed sample of the measurement so far.
+ * @property maxDb highest completed sample of the measurement so far.
+ * @property clippedAtMillis when the input last reached full scale.
+ * @property record the finished measurement, after Stop.
+ * @property saved where [record] is stored, once it has been saved.
+ */
 data class MeasurementUiState(
     val inputPath: InputPath,
     val phase: Phase = Phase.IDLE,
     val mode: SamplingMode = SamplingMode.FAST,
     val reading: LiveReading? = null,
+    val minDb: Double? = null,
+    val maxDb: Double? = null,
+    val clippedAtMillis: Long? = null,
+    val record: MeasurementRecord? = null,
+    val saved: SavedMeasurement? = null,
     val result: NoiseIndices? = null,
     val quality: Quality? = null,
     val track: List<TrackPoint> = emptyList(),
@@ -59,8 +71,6 @@ data class MeasurementUiState(
 }
 
 private const val DEFAULT_HEIGHT = "1.5"
-private const val HEIGHT = "height_m"
-private const val AREA = "area"
 
 /** Accepts a decimal comma; null unless the height is between 0 and 100 m. */
 private fun parseHeight(text: String): Double? =
@@ -68,20 +78,35 @@ private fun parseHeight(text: String): Double? =
 
 /** A measurement in progress, with the conditions it was started under. */
 private class ActiveMeasurement(
+    val microphone: Microphone,
     val session: MeasurementSession,
     val journal: MeasurementJournal,
     val recordOf: (List<RecordedSample>) -> MeasurementRecord,
-)
+) {
+    /** Samples already counted in the minimum and maximum. Only touched by the capture thread. */
+    var seenSamples = 0
+    var minDb = Double.POSITIVE_INFINITY
+    var maxDb = Double.NEGATIVE_INFINITY
+
+    fun countNewSamples() {
+        for (sample in session.samplesFrom(seenSamples)) {
+            minDb = minOf(minDb, sample.level.laeqDb)
+            maxDb = maxOf(maxDb, sample.level.laeqDb)
+            seenSamples++
+        }
+    }
+}
 
 class MeasurementViewModel(application: Application) : AndroidViewModel(application) {
-    private val microphone = Microphone(application)
+    private val settings = AppSettings.get(application)
+    private var microphone = Microphone(application, Microphone.resolveInputPath(application, settings.state.value.inputPath))
     private val store = MeasurementStore(application)
-    private val settings = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(
         MeasurementUiState(
             microphone.inputPath,
-            heightText = settings.getString(HEIGHT, null) ?: DEFAULT_HEIGHT,
-            area = settings.getString(AREA, null)?.let { saved -> AreaType.entries.find { it.name == saved } },
+            mode = settings.state.value.mode,
+            heightText = settings.heightText ?: DEFAULT_HEIGHT,
+            area = settings.state.value.area,
         ),
     )
     val state: StateFlow<MeasurementUiState> = _state.asStateFlow()
@@ -99,6 +124,24 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
 
     init {
         viewModelScope.launch {
+            var defaultMode = settings.state.value.mode
+            settings.state.collect { chosen ->
+                // A measurement in progress keeps the source, mode and area it started with.
+                val idle = _state.value.phase.let { it == Phase.IDLE || it == Phase.FINISHED }
+                if (chosen.mode != defaultMode) {
+                    defaultMode = chosen.mode
+                    if (idle) _state.update { it.copy(mode = chosen.mode) }
+                }
+                if (idle && chosen.area != null && chosen.area != _state.value.area && _state.value.record == null) {
+                    _state.update { it.copy(area = chosen.area) }
+                }
+                val path = Microphone.resolveInputPath(getApplication(), chosen.inputPath)
+                if (path == microphone.inputPath) return@collect
+                microphone = Microphone(getApplication(), path)
+                if (idle) _state.update { it.copy(inputPath = path) }
+            }
+        }
+        viewModelScope.launch {
             if (store.recover().await() == 0) return@launch
             _state.update {
                 if (it.phase == Phase.IDLE && it.message == null) it.copy(message = R.string.message_recovered) else it
@@ -110,15 +153,16 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
 
     fun setHeight(text: String) {
         _state.update { it.copy(heightText = text) }
-        if (parseHeight(text) != null) settings.edit { putString(HEIGHT, text) }
+        if (parseHeight(text) != null) settings.heightText = text
     }
 
     /** Also corrects the measurement on screen and its info file, if there is one. */
     fun selectArea(area: AreaType) {
         _state.update { it.copy(area = area) }
-        settings.edit { putString(AREA, area.name) }
+        settings.update { it.copy(area = area) }
         val corrected = finished?.withArea(area) ?: return
         finished = corrected
+        _state.update { if (it.record != null) it.copy(record = corrected) else it }
         write({ store.updateInfo(corrected) }) { saved ->
             if (!saved) _state.update { it.copy(message = R.string.message_save_failed) }
         }
@@ -143,7 +187,10 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
     fun start(calibration: Calibration?) {
         val before = _state.value
         val heightM = before.heightM ?: return
-        val offsetDb = microphone.inputPath.nominalOffsetDb + (calibration?.gainDb ?: 0.0)
+        val mic = microphone
+        // A calibration of another source does not apply.
+        val gain = calibration?.takeIf { it.inputPath == mic.inputPath }
+        val offsetDb = mic.inputPath.nominalOffsetDb + (gain?.gainDb ?: 0.0)
         val session = MeasurementSession(before.mode, offsetDb) {
             val here = location.value
             SampleTag(System.currentTimeMillis(), here.fix, here.headingDeg, here.heldCorrectly)
@@ -155,8 +202,8 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
                 samples = samples,
                 bands = ThirdOctaveBand.forSampleRate(Microphone.SAMPLE_RATE),
                 mode = before.mode,
-                inputPath = microphone.inputPath,
-                calibration = calibration,
+                inputPath = mic.inputPath,
+                calibration = gain,
                 heightM = heightM,
                 startedMillis = startedMillis,
                 area = before.area, // cannot be changed while measuring
@@ -164,10 +211,10 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
             )
         }
         val started = ActiveMeasurement(
-            session, store.openJournal(startedMillis, session::samplesFrom, recordOf), recordOf,
+            mic, session, store.openJournal(startedMillis, session::samplesFrom, recordOf), recordOf,
         )
         active = started
-        _state.value = cleared(before).copy(phase = Phase.RUNNING)
+        _state.value = cleared(before).copy(phase = Phase.RUNNING, inputPath = mic.inputPath)
         launchCapture(started)
     }
 
@@ -191,6 +238,7 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
         _state.update {
             it.copy(
                 phase = Phase.FINISHED,
+                record = record,
                 result = record?.results,
                 quality = record?.quality,
                 period = record?.period ?: it.period,
@@ -208,7 +256,10 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
             _state.update {
                 // Another measurement may have been started in the meantime.
                 if (it.result !== record.results) return@update it
-                it.copy(message = if (saved) R.string.message_saved else R.string.message_save_failed)
+                it.copy(
+                    message = if (saved) R.string.message_saved else R.string.message_save_failed,
+                    saved = if (saved) store.savedOf(record) else null,
+                )
             }
         }
     }
@@ -229,7 +280,7 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun cleared(state: MeasurementUiState) =
-        MeasurementUiState(state.inputPath, mode = state.mode, heightText = state.heightText, area = state.area)
+        MeasurementUiState(microphone.inputPath, mode = state.mode, heightText = state.heightText, area = state.area)
 
     /** Follows the location while the app is visible; also call it when location permission changes. */
     fun onAppShown() = locationTracker.start()
@@ -252,16 +303,24 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
         val sampleMillis = _state.value.mode.durationMillis
         captureJob = viewModelScope.launch {
             previous?.cancelAndJoin() // the microphone must be released before it is reopened
-            val failure = microphone.captureInto(target) { reading ->
+            val failure = current.microphone.captureInto(
+                target,
+                onClipped = { _state.update { it.copy(clippedAtMillis = System.currentTimeMillis()) } },
+            ) { reading ->
                 // Not on this thread, where a slow disk would hold up the microphone.
                 viewModelScope.launch(Dispatchers.IO) { current.journal.catchUp() }
                 val fix = location.value.fix
                 val (firstIndex, samples) = target.recent(LIVE_SPAN_MILLIS / sampleMillis)
                 val chart = liveChart(samples, firstIndex, sampleMillis)
+                current.countNewSamples()
+                val minDb = current.minDb.takeIf { it.isFinite() }
+                val maxDb = current.maxDb.takeIf { it.isFinite() }
                 _state.update {
                     if (it.phase != Phase.RUNNING) return@update it
                     it.copy(
                         reading = reading,
+                        minDb = minDb,
+                        maxDb = maxDb,
                         track = it.track.extendedWith(fix, reading.leqDb),
                         chart = chart,
                         period = LimitPeriod.at(System.currentTimeMillis()),

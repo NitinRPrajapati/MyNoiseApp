@@ -1,10 +1,6 @@
 package com.ahmedabad.noisemeter.assessment
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,25 +8,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ahmedabad.noisemeter.R
+import com.ahmedabad.noisemeter.ui.Section
+import com.ahmedabad.noisemeter.ui.theme.appColors
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Long-term health effects that WHO links to a finished measurement's level. */
+/**
+ * WHO health effects, worded as risks of long-term exposure if this level is typical of the place,
+ * never as harm found by one measurement.
+ */
 @Composable
-fun HealthCard(laeqDb: Double, period: LimitPeriod) {
+fun HealthSection(laeqDb: Double, period: LimitPeriod) {
     val risks = healthRisks(laeqDb, period)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.health_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(if (risks.isEmpty()) R.string.health_none else R.string.health_intro))
-            for (risk in risks) {
-                Column {
-                    Text(stringResource(risk.title()), style = MaterialTheme.typography.titleSmall)
-                    Text(risk.explanation(laeqDb, period), style = MaterialTheme.typography.bodyMedium)
-                }
+    Section(title = stringResource(R.string.health_heading)) {
+        Text(stringResource(if (risks.isEmpty()) R.string.health_none else R.string.health_intro), style = MaterialTheme.typography.bodyMedium)
+        for (risk in risks) {
+            Column {
+                Text(stringResource(risk.title()), style = MaterialTheme.typography.titleSmall)
+                Text(risk.explanation(laeqDb, period), style = MaterialTheme.typography.bodyMedium)
             }
-            Text(stringResource(R.string.health_note), style = MaterialTheme.typography.bodySmall)
         }
+        Text(stringResource(R.string.health_note), style = MaterialTheme.typography.bodySmall, color = appColors.secondaryText)
     }
 }
 

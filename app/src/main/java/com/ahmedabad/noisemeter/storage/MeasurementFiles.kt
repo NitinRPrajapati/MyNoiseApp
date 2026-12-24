@@ -12,6 +12,9 @@ import java.util.Locale
 internal const val STARTED_UTC = "started_utc"
 internal const val DURATION_S = "duration_s"
 internal const val LAEQ_DB = "laeq_db"
+internal const val AREA_TYPE = "area_type"
+internal const val QUALITY_SCORE = "quality_score"
+internal const val ABOVE_LIMIT_DB = "above_cpcb_limit_db"
 
 private val UTC_TIME =
     DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
@@ -26,15 +29,16 @@ private class Fixed(val value: Double, val decimals: Int) {
 
 private fun Number.fixed(decimals: Int) = Fixed(toDouble(), decimals)
 
-/** The per-sample fields, shared by both formats. */
-private fun MeasurementRecord.fields(): List<Field> {
+/** The per-sample fields, shared by both formats. [options] can only leave fields out. */
+private fun MeasurementRecord.fields(options: ExportOptions): List<Field> {
     // A colon before the milliseconds, as specified. It also stops Excel from shortening the time.
     val localTime = DateTimeFormatter.ofPattern("HH:mm:ss:SSS", Locale.ROOT).withZone(zone)
     val height = heightM.fixed(2)
-    return listOf(
+    return listOfNotNull(
         Field("sample") { i, _ -> i + 1 },
-        Field("time_utc") { _, s -> utc(s.tag.epochMillis) },
-        Field("time_local") { _, s -> localTime.format(Instant.ofEpochMilli(s.tag.epochMillis)) },
+        Field("time_utc") { _, s -> utc(s.tag.epochMillis) }.takeIf { options.timestamps != TimestampFormat.LOCAL },
+        Field("time_local") { _, s -> localTime.format(Instant.ofEpochMilli(s.tag.epochMillis)) }
+            .takeIf { options.timestamps != TimestampFormat.UTC },
         Field(LAEQ_DB) { _, s -> s.level.laeqDb.fixed(1) },
         Field("x_longitude") { _, s -> s.tag.fix?.longitude?.fixed(7) },
         Field("y_latitude") { _, s -> s.tag.fix?.latitude?.fixed(7) },
@@ -44,7 +48,7 @@ private fun MeasurementRecord.fields(): List<Field> {
         Field("bearing_deg") { _, s -> s.tag.headingDeg },
         Field("held_correctly") { _, s -> s.tag.heldCorrectly },
         Field("speed_mps") { _, s -> s.tag.fix?.speedMps?.fixed(2) },
-        Field("high_speed") { _, s -> s.tag.fix?.takeIf { it.speedMps != null }?.isHighSpeed },
+        Field("high_speed") { _, s -> s.tag.fix?.takeIf { it.speedMps != null }?.isHighSpeed }.takeIf { options.tagHighSpeed },
     ) + bands.mapIndexed { index, band ->
         val hz = band.nominalHz.toString().removeSuffix(".0")
         Field("leq_${hz}hz_db") { _, s -> s.level.bandLeqDb[index].fixed(1) }
@@ -52,15 +56,15 @@ private fun MeasurementRecord.fields(): List<Field> {
 }
 
 /** One row per sample, with empty cells for unknown values. */
-fun MeasurementRecord.writeCsv(out: Appendable) {
-    val fields = fields()
+fun MeasurementRecord.writeCsv(out: Appendable, options: ExportOptions = ExportOptions()) {
+    val fields = fields(options)
     out.appendCsvRow(fields.map { it.name })
     samples.forEachIndexed { i, sample -> out.appendCsvRow(fields.map { it.value(i, sample) }) }
 }
 
 /** One feature per sample (RFC 7946). Samples without a GPS fix are kept, with a null geometry. */
-fun MeasurementRecord.writeGeoJson(out: Appendable) {
-    val fields = fields()
+fun MeasurementRecord.writeGeoJson(out: Appendable, options: ExportOptions = ExportOptions()) {
+    val fields = fields(options)
     out.append("{\"type\":\"FeatureCollection\",\"features\":[")
     samples.forEachIndexed { i, sample ->
         out.append(if (i == 0) "\n" else ",\n").append("{\"type\":\"Feature\",\"geometry\":")
@@ -84,9 +88,9 @@ fun MeasurementRecord.writeGeoJson(out: Appendable) {
 }
 
 /** Session details as field,value rows. */
-fun MeasurementRecord.writeInfo(out: Appendable) {
+fun MeasurementRecord.writeInfo(out: Appendable, options: ExportOptions = ExportOptions()) {
     val limitDb = area?.limitDb(period)
-    val rows = listOf(
+    val rows = listOfNotNull<Pair<String, Any?>>(
         "field" to "value",
         STARTED_UTC to utc(startedMillis),
         "ended_utc" to utc(samples.last().tag.epochMillis),
@@ -95,7 +99,7 @@ fun MeasurementRecord.writeInfo(out: Appendable) {
         "sampling_interval_s" to (mode.durationMillis / 1000.0).fixed(3),
         "samples" to samples.size,
         "samples_without_gps" to samples.count { it.tag.fix == null },
-        "samples_high_speed" to samples.count { it.tag.fix?.isHighSpeed == true },
+        ("samples_high_speed" to samples.count { it.tag.fix?.isHighSpeed == true }).takeIf { options.tagHighSpeed },
         "average_speed_mps" to averageSpeedMps?.fixed(2),
         "height_above_ground_m" to heightM.fixed(2),
         LAEQ_DB to results.laeq.fixed(1),
@@ -107,12 +111,12 @@ fun MeasurementRecord.writeInfo(out: Appendable) {
         "noise_climate_db" to results.noiseClimate.fixed(1),
         "noise_pollution_level_db" to results.noisePollutionLevel.fixed(1),
         "traffic_noise_index_db" to results.trafficNoiseIndex.fixed(1),
-        "area_type" to area?.name,
+        AREA_TYPE to area?.name,
         "cpcb_period" to period.name,
         "cpcb_limit_db" to limitDb,
-        "above_cpcb_limit_db" to limitDb?.let { differenceFromLimit(results.laeq, it).fixed(1) },
+        ABOVE_LIMIT_DB to limitDb?.let { differenceFromLimit(results.laeq, it).fixed(1) },
         "who_long_term_risks" to healthRisks(results.laeq, period).joinToString(" ").ifEmpty { "none" },
-        "quality_score" to quality.score,
+        QUALITY_SCORE to quality.score,
         "quality_findings" to quality.findings.joinToString(" "),
         "overall_level_weighting" to "A",
         "band_level_weighting" to "none",
@@ -126,7 +130,7 @@ fun MeasurementRecord.writeInfo(out: Appendable) {
         "calibration_linearity" to calibration?.linearity?.name,
         "calibration_utc" to calibration?.let { utc(it.epochMillis) },
         "audio_input" to inputPath.name,
-    ) + device
+    ) + if (options.deviceDetails) device else emptyList()
     for ((name, value) in rows) out.appendCsvRow(listOf(name, value))
 }
 

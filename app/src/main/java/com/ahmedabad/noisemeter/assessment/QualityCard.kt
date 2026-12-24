@@ -1,11 +1,8 @@
 package com.ahmedabad.noisemeter.assessment
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,35 +10,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ahmedabad.noisemeter.R
+import com.ahmedabad.noisemeter.ui.Section
+import com.ahmedabad.noisemeter.ui.theme.ReadingSmall
+import com.ahmedabad.noisemeter.ui.theme.appColors
 
-/** Score of a finished measurement, with the reason for every point lost. */
+/** The reason for every point lost, deductions first, then what was fine. */
 @Composable
-fun QualityCard(quality: Quality) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                stringResource(R.string.quality_title, quality.score, stringResource(quality.rating.label())),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            for (finding in quality.findings) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        stringResource(finding.text()),
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        if (finding.pointsLost == 0) "✓" else "−${finding.pointsLost}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.run { if (finding.pointsLost == 0) onSurface else error },
-                    )
-                }
+fun QualitySection(quality: Quality) {
+    Section(title = stringResource(R.string.quality_heading, quality.score, stringResource(quality.rating.label()))) {
+        val (lost, fine) = quality.findings.partition { it.pointsLost > 0 }
+        if (lost.isEmpty()) Text(stringResource(R.string.quality_no_deductions), style = MaterialTheme.typography.bodyMedium)
+        for (finding in lost + fine) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(finding.text()), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (finding.pointsLost == 0) stringResource(R.string.quality_ok_mark) else "−${finding.pointsLost}",
+                    style = ReadingSmall,
+                    color = if (finding.pointsLost == 0) appColors.secondaryText else appColors.overLimit,
+                )
             }
         }
     }
 }
 
-private fun QualityRating.label(): Int = when (this) {
+internal fun QualityRating.label(): Int = when (this) {
     QualityRating.VERY_POOR -> R.string.quality_very_poor
     QualityRating.POOR -> R.string.quality_poor
     QualityRating.FAIR -> R.string.quality_fair

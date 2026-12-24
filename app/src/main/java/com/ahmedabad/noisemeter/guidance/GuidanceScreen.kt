@@ -1,26 +1,19 @@
 package com.ahmedabad.noisemeter.guidance
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.ahmedabad.noisemeter.R
+import com.ahmedabad.noisemeter.ui.Page
+import com.ahmedabad.noisemeter.ui.Section
 import com.ahmedabad.noisemeter.ui.theme.MyNoiseAppTheme
 
 private class Tip(@param:StringRes val title: Int, @param:StringRes val text: Int)
@@ -55,41 +48,21 @@ private val GROUPS = listOf(
     ),
 )
 
-/** How to take a good measurement. */
+/** How to take a good measurement: all nine field rules. */
 @Composable
-fun GuidanceScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
-    BackHandler(onBack = onClose)
-    GuidanceContent(onClose, modifier)
-}
-
-@Composable
-private fun GuidanceContent(onClose: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            stringResource(R.string.guide_title),
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        TextButton(onClose) { Text(stringResource(R.string.back)) }
+fun GuidanceScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    Page(stringResource(R.string.guide_title), onBack = onBack, modifier = modifier) {
         for (group in GROUPS) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        stringResource(group.title),
-                        Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    for (tip in group.tips) {
-                        Column {
-                            Text(stringResource(tip.title), style = MaterialTheme.typography.titleSmall)
-                            Text(stringResource(tip.text), style = MaterialTheme.typography.bodyMedium)
-                        }
+            Section {
+                Text(
+                    stringResource(group.title),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                for (tip in group.tips) {
+                    Column {
+                        Text(stringResource(tip.title), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(tip.text), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -97,8 +70,14 @@ private fun GuidanceContent(onClose: () -> Unit, modifier: Modifier = Modifier) 
     }
 }
 
-@Preview(showBackground = true, heightDp = 1000)
+@Preview(name = "How to measure, light", heightDp = 1200)
 @Composable
-private fun GuidancePreview() {
-    MyNoiseAppTheme { GuidanceContent(onClose = {}) }
+private fun GuidanceLightPreview() {
+    MyNoiseAppTheme(dark = false) { GuidanceScreen(onBack = {}, modifier = Modifier.fillMaxSize()) }
+}
+
+@Preview(name = "How to measure, dark", heightDp = 1200)
+@Composable
+private fun GuidanceDarkPreview() {
+    MyNoiseAppTheme(dark = true) { GuidanceScreen(onBack = {}, modifier = Modifier.fillMaxSize()) }
 }

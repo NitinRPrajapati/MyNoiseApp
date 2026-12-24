@@ -27,6 +27,15 @@ fun Context.share(measurement: SavedMeasurement, data: File) {
     builder.startChooser()
 }
 
+/** Opens Android's share sheet with all files of the measurement. */
+fun Context.shareAll(measurement: SavedMeasurement) {
+    val builder = ShareCompat.IntentBuilder(this).setType("*/*").setSubject(measurement.folder.name)
+    for (file in listOf(measurement.csv, measurement.geoJson, measurement.info)) {
+        builder.addStream(FileProvider.getUriForFile(this, "$packageName.files", file))
+    }
+    builder.startChooser()
+}
+
 /**
  * Copies all files of a measurement to [EXPORT_FOLDER]. Do not call it on the main thread. Below
  * Android 10 this would need a storage permission, so only sharing is offered there.

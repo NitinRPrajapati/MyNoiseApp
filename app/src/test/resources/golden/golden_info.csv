@@ -1,0 +1,39 @@
+field,value
+started_utc,2025-12-17T19:33:20.000Z
+ended_utc,2025-12-17T19:33:23.000Z
+time_zone,Asia/Kolkata
+duration_s,3.000
+sampling_interval_s,1.000
+samples,3
+samples_without_gps,1
+samples_high_speed,1
+average_speed_mps,1.50
+height_above_ground_m,1.50
+laeq_db,62.1
+minimum_laeq_db,61.0
+maximum_laeq_db,63.0
+l10_db,62.8
+l50_db,62.0
+l90_db,61.2
+noise_climate_db,1.6
+noise_pollution_level_db,63.7
+traffic_noise_index_db,37.6
+area_type,RESIDENTIAL
+cpcb_period,NIGHT
+cpcb_limit_db,45
+above_cpcb_limit_db,17.1
+who_long_term_risks,HEART SLEEP
+quality_score,4
+quality_findings,CALIBRATED GPS_INTERRUPTED SPEED_OFTEN_HIGH POSITION_SOMETIMES_WRONG DURATION_VERY_SHORT
+overall_level_weighting,A
+band_level_weighting,none
+calibrated,true
+calibration_method,CLASS_2_METER
+calibration_gain_db,3.8
+calibration_reference_db,70.0 85.0
+calibration_phone_db,66.5 81.0
+calibration_gain_spread_db,0.5
+calibration_linearity,LINEAR
+calibration_utc,2025-12-17T19:33:15.000Z
+audio_input,UNPROCESSED
+device_model,"Model ""X"", 5G"

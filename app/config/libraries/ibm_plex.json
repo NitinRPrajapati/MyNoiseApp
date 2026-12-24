@@ -1,0 +1,16 @@
+{
+  "uniqueId": "com.ibm:plex",
+  "developers": [
+    {
+      "name": "IBM Corp.",
+      "organisationUrl": "https://www.ibm.com"
+    }
+  ],
+  "artifactVersion": "Sans 3.006, Mono 2.3",
+  "description": "IBM Plex Sans and IBM Plex Mono typefaces, bundled in res/font.",
+  "name": "IBM Plex",
+  "website": "https://github.com/IBM/plex",
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

@@ -45,14 +45,6 @@ class ChartDataTest {
     }
 
     @Test
-    fun levelAxis_enclosesTheLevelsWithAtLeastThirtyDb() {
-        assertEquals(40..90, levelAxis(41.0, 83.0))
-        val narrow = levelAxis(64.0, 64.2)
-        assertEquals(30, narrow.last - narrow.first)
-        assertTrue(64 in narrow)
-    }
-
-    @Test
     fun timeTicks_areRoundAndFew() {
         assertEquals(listOf(10_000L, 20_000L, 30_000L, 40_000L, 50_000L, 60_000L), timeTicks(3_000, 60_000))
         assertEquals(listOf(0L, 1000L, 2000L), timeTicks(0, 2_500))

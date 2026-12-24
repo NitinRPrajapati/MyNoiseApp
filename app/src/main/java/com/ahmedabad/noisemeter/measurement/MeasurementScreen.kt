@@ -2,24 +2,23 @@ package com.ahmedabad.noisemeter.measurement
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,52 +31,59 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ahmedabad.noisemeter.R
-import com.ahmedabad.noisemeter.acoustics.NoiseIndices
+import com.ahmedabad.noisemeter.acoustics.LevelSample
 import com.ahmedabad.noisemeter.acoustics.SamplingMode
 import com.ahmedabad.noisemeter.acoustics.ThirdOctaveBand
-import com.ahmedabad.noisemeter.assessment.AreaSelector
 import com.ahmedabad.noisemeter.assessment.AreaType
-import com.ahmedabad.noisemeter.assessment.HealthCard
-import com.ahmedabad.noisemeter.assessment.LimitCard
-import com.ahmedabad.noisemeter.assessment.QualityCard
+import com.ahmedabad.noisemeter.assessment.LimitPeriod
 import com.ahmedabad.noisemeter.calibration.Calibration
+import com.ahmedabad.noisemeter.calibration.CalibrationMethod
+import com.ahmedabad.noisemeter.calibration.CalibrationPoint
 import com.ahmedabad.noisemeter.charts.LevelChart
 import com.ahmedabad.noisemeter.charts.SpectrogramChart
 import com.ahmedabad.noisemeter.charts.SpectrumChart
-import com.ahmedabad.noisemeter.location.LOCATION_PERMISSIONS
+import com.ahmedabad.noisemeter.charts.liveChart
+import com.ahmedabad.noisemeter.location.GeoFix
+import com.ahmedabad.noisemeter.location.LocationNotice
+import com.ahmedabad.noisemeter.location.LocationReadings
 import com.ahmedabad.noisemeter.location.LocationState
-import com.ahmedabad.noisemeter.location.LocationStatus
 import com.ahmedabad.noisemeter.location.NoiseMap
+import com.ahmedabad.noisemeter.ui.BodyText
 import com.ahmedabad.noisemeter.ui.KeepScreenOn
+import com.ahmedabad.noisemeter.ui.LevelBar
+import com.ahmedabad.noisemeter.ui.Page
 import com.ahmedabad.noisemeter.ui.PermissionDeniedNotice
-import com.ahmedabad.noisemeter.ui.ValueRow
+import com.ahmedabad.noisemeter.ui.Section
+import com.ahmedabad.noisemeter.ui.WarningBand
 import com.ahmedabad.noisemeter.ui.formatDb
 import com.ahmedabad.noisemeter.ui.formatDuration
 import com.ahmedabad.noisemeter.ui.formatGain
-import com.ahmedabad.noisemeter.ui.rememberMicrophonePermission
 import com.ahmedabad.noisemeter.ui.theme.MyNoiseAppTheme
+import com.ahmedabad.noisemeter.ui.theme.ReadingHero
+import com.ahmedabad.noisemeter.ui.theme.ReadingMedium
+import com.ahmedabad.noisemeter.ui.theme.appColors
+
+/** How long the clipping warning stays after the input last reached full scale. */
+private const val CLIP_WARNING_MILLIS = 2_000
 
 @Composable
 fun MeasurementScreen(
     viewModel: MeasurementViewModel,
     calibration: Calibration?,
+    keepScreenOn: Boolean,
     onCalibrate: () -> Unit,
-    onOpenSaved: () -> Unit,
-    onOpenGuidance: () -> Unit,
+    onNewMeasurement: () -> Unit,
+    onResult: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
     val location by viewModel.location.collectAsState()
-    val permission = rememberMicrophonePermission(LOCATION_PERMISSIONS, viewModel::onAppShown)
     var showReminder by rememberSaveable { mutableStateOf(false) }
-    val start = { permission.runWithPermission { viewModel.start(calibration) } }
-    KeepScreenOn(state.phase == Phase.RUNNING)
+    KeepScreenOn(keepScreenOn && state.phase == Phase.RUNNING)
 
     if (showReminder) {
         CalibrationReminder(
@@ -87,85 +93,231 @@ fun MeasurementScreen(
             },
             onContinue = {
                 showReminder = false
-                start()
+                onNewMeasurement()
             },
             onDismiss = { showReminder = false },
         )
     }
 
-    ViewsAndContent(
+    MeasurementContent(
+        state = state,
+        location = location,
+        gainDb = calibration?.gainDb,
+        nowMillis = System.currentTimeMillis(),
+        onLocationPermissionResult = viewModel::onAppShown,
+        onSelectMode = viewModel::selectMode,
+        onStart = {
+            if (calibration == null && viewModel.takeCalibrationReminder()) showReminder = true else onNewMeasurement()
+        },
+        onPause = { viewModel.pause() },
+        onResume = viewModel::resume,
+        onStop = {
+            viewModel.stop()
+            if (viewModel.state.value.record != null) onResult()
+        },
+        onCalibrate = onCalibrate,
+        onOpenResult = onResult,
         modifier = modifier,
-        views = { Views(state, location, it) },
-    ) { contentModifier ->
-        MeasurementContent(
-            state = state,
-            location = location,
-            gainDb = calibration?.gainDb,
-            permissionDenied = permission.denied,
-            onLocationPermissionResult = viewModel::onAppShown,
-            onSelectMode = viewModel::selectMode,
-            onHeightChange = viewModel::setHeight,
-            onSelectArea = viewModel::selectArea,
-            onStart = {
-                if (calibration == null && viewModel.takeCalibrationReminder()) showReminder = true else start()
-            },
-            onPause = { viewModel.pause() },
-            onResume = viewModel::resume,
-            onStop = viewModel::stop,
-            onCalibrate = onCalibrate,
-            onOpenSaved = onOpenSaved,
-            onOpenGuidance = onOpenGuidance,
-            modifier = contentModifier,
+    )
+}
+
+private enum class ViewTab(@param:StringRes val label: Int) {
+    TIME(R.string.tab_time),
+    SPECTRUM(R.string.tab_spectrum),
+    SPECTROGRAM(R.string.tab_spectrogram),
+    MAP(R.string.tab_map),
+}
+
+internal val BANDS = ThirdOctaveBand.forSampleRate(Microphone.SAMPLE_RATE)
+
+/** The limit of the chosen area at [nowMillis]'s time of day; null without an area. */
+private fun MeasurementUiState.limitDb(nowMillis: Long): Int? = area?.limitDb(LimitPeriod.at(nowMillis))
+
+@Composable
+internal fun MeasurementContent(
+    state: MeasurementUiState,
+    location: LocationState,
+    gainDb: Double?,
+    nowMillis: Long,
+    onLocationPermissionResult: () -> Unit,
+    onSelectMode: (SamplingMode) -> Unit,
+    onStart: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onStop: () -> Unit,
+    onCalibrate: () -> Unit,
+    onOpenResult: () -> Unit,
+    modifier: Modifier = Modifier,
+    permissionDenied: Boolean = false,
+) {
+    val active = state.phase == Phase.RUNNING || state.phase == Phase.PAUSED
+    val limitDb = state.limitDb(nowMillis)
+    Page(
+        title = stringResource(R.string.nav_measure),
+        onBack = null,
+        modifier = modifier,
+        actions = { CalibrationChip(gainDb, onCalibrate) },
+        bottomBar = { ControlButtons(state.phase, onStart, onPause, onResume, onStop) },
+    ) {
+        Section {
+            ModeAndState(state, active, onSelectMode)
+            LiveLevel(state, limitDb)
+        }
+
+        Warnings(state, location, nowMillis)
+        if (permissionDenied) Section { PermissionDeniedNotice() }
+        state.message?.takeIf { it != R.string.message_mic_silent }?.let { Section { BodyText(stringResource(it)) } }
+        if (!active && state.record != null) {
+            Section {
+                TextButton(onOpenResult, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.see_last_result)) }
+            }
+        }
+
+        Views(state, location, limitDb)
+
+        Section {
+            LocationReadings(location, state.heightM)
+            LocationNotice(location, onLocationPermissionResult)
+        }
+    }
+}
+
+/** Fast / Slow, elapsed time and Ready, Measuring or Paused. */
+@Composable
+private fun ModeAndState(state: MeasurementUiState, active: Boolean, onSelectMode: (SamplingMode) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        val modes = listOf(SamplingMode.FAST to R.string.mode_fast, SamplingMode.SLOW to R.string.mode_slow)
+        modes.forEachIndexed { i, (mode, label) ->
+            SegmentedButton(
+                selected = state.mode == mode,
+                onClick = { onSelectMode(mode) },
+                shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                enabled = !active,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(label)) }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(
+                when (state.phase) {
+                    Phase.RUNNING -> R.string.state_measuring
+                    Phase.PAUSED -> R.string.state_paused
+                    Phase.IDLE, Phase.FINISHED -> R.string.state_ready
+                },
+            ),
+            style = MaterialTheme.typography.titleMedium,
+            color = if (state.phase == Phase.RUNNING) appColors.primary else appColors.secondaryText,
+        )
+        Text(formatDuration(state.reading?.elapsedMillis ?: 0), style = ReadingMedium)
+    }
+}
+
+/** "Leq", the live value, the level bar and Lmin, LAeq so far and Lmax. */
+@Composable
+private fun LiveLevel(state: MeasurementUiState, limitDb: Int?) {
+    val live = state.phase == Phase.RUNNING || state.phase == Phase.PAUSED
+    val reading = state.reading.takeIf { live }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.leq), style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(formatDb(reading?.leqDb), style = ReadingHero, maxLines = 1)
+            Text(
+                stringResource(R.string.unit_dba),
+                Modifier.padding(bottom = 14.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+    }
+    LevelBar(reading?.leqDb, limitDb)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Statistic(stringResource(R.string.lmin), state.minDb.takeIf { live })
+        Statistic(stringResource(R.string.laeq_so_far), reading?.laeqDb)
+        Statistic(stringResource(R.string.lmax), state.maxDb.takeIf { live })
+    }
+}
+
+@Composable
+private fun Statistic(label: String, value: Double?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = appColors.secondaryText, textAlign = TextAlign.Center)
+        Text(formatDb(value), style = ReadingMedium)
+    }
+}
+
+@Composable
+private fun Warnings(state: MeasurementUiState, location: LocationState, nowMillis: Long) {
+    val running = state.phase == Phase.RUNNING
+    val clipped = state.clippedAtMillis
+    if (running && clipped != null && nowMillis - clipped < CLIP_WARNING_MILLIS) {
+        WarningBand(stringResource(R.string.warning_clipping), Icons.Filled.Warning)
+    }
+    if (state.message == R.string.message_mic_silent) {
+        WarningBand(stringResource(R.string.message_mic_silent), Icons.Filled.Warning)
+    }
+    if (state.phase != Phase.FINISHED && location.fix?.isHighSpeed == true) {
+        WarningBand(stringResource(R.string.speed_too_high), Icons.Filled.Warning)
+    }
+    if (running && location.heldCorrectly == false) {
+        WarningBand(stringResource(R.string.position_wrong), Icons.Filled.Warning)
+    }
+}
+
+/** Time, Spectrum, Spectrogram and Map, one at a time. */
+@Composable
+private fun Views(state: MeasurementUiState, location: LocationState, limitDb: Int?) {
+    var selected by rememberSaveable { mutableStateOf(ViewTab.TIME) }
+    Section {
+        SecondaryScrollableTabRow(selected.ordinal, edgePadding = 0.dp, containerColor = appColors.surface) {
+            for (tab in ViewTab.entries) {
+                Tab(
+                    tab == selected,
+                    { selected = tab },
+                    Modifier.heightIn(min = 48.dp),
+                    text = { Text(stringResource(tab.label), maxLines = 1) },
+                )
+            }
+        }
+        // While measuring the charts show the last 30 s; after Stop the whole measurement is on Result.
+        val chart = state.chart.takeIf { state.phase != Phase.FINISHED }
+        val fill = Modifier.fillMaxWidth().height(260.dp)
+        when (selected) {
+            ViewTab.TIME -> LevelChart(chart, fill, limitDb = limitDb, laeqDb = state.reading?.laeqDb?.takeIf { chart != null })
+            ViewTab.SPECTRUM -> SpectrumChart(chart, BANDS, fill)
+            ViewTab.SPECTROGRAM -> SpectrogramChart(chart, BANDS, fill)
+            ViewTab.MAP -> NoiseMap(location, state.track, fill)
+        }
+    }
+}
+
+/** "Calibrated +4.4 dB" or "Not calibrated"; opens Calibrate. */
+@Composable
+internal fun CalibrationChip(gainDb: Double?, onClick: () -> Unit) {
+    TextButton(onClick, Modifier.heightIn(min = 48.dp)) {
+        Text(
+            if (gainDb == null) stringResource(R.string.chip_not_calibrated) else stringResource(R.string.chip_calibrated, formatGain(gainDb)),
+            color = if (gainDb == null) appColors.overLimit else appColors.primary,
         )
     }
 }
 
-private enum class ViewTab(@param:StringRes val label: Int) {
-    MAP(R.string.tab_map),
-    LEVEL(R.string.tab_level),
-    SPECTRUM(R.string.tab_spectrum),
-    SPECTROGRAM(R.string.tab_spectrogram),
-}
-
-private val BANDS = ThirdOctaveBand.forSampleRate(Microphone.SAMPLE_RATE)
-
-/** The map and the charts, one at a time. */
+/** Fixed above the bottom bar. */
 @Composable
-private fun Views(state: MeasurementUiState, location: LocationState, modifier: Modifier) {
-    var selected by rememberSaveable { mutableStateOf(ViewTab.MAP) }
-    Column(modifier) {
-        SecondaryScrollableTabRow(selected.ordinal, edgePadding = 0.dp) {
-            for (tab in ViewTab.entries) {
-                Tab(tab == selected, { selected = tab }, text = { Text(stringResource(tab.label), maxLines = 1) })
+private fun ControlButtons(phase: Phase, onStart: () -> Unit, onPause: () -> Unit, onResume: () -> Unit, onStop: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val button = Modifier.weight(1f).heightIn(min = 48.dp)
+        when (phase) {
+            Phase.IDLE, Phase.FINISHED -> Button(onStart, button) { Text(stringResource(R.string.start)) }
+            Phase.RUNNING -> {
+                OutlinedButton(onPause, button) { Text(stringResource(R.string.pause)) }
+                Button(onStop, button) { Text(stringResource(R.string.stop_and_see_results), textAlign = TextAlign.Center) }
             }
-        }
-        val fill = Modifier.fillMaxSize()
-        when (selected) {
-            ViewTab.MAP -> NoiseMap(location, state.track, fill)
-            ViewTab.LEVEL -> LevelChart(state.chart, fill)
-            ViewTab.SPECTRUM -> SpectrumChart(state.chart, BANDS, fill)
-            ViewTab.SPECTROGRAM -> SpectrogramChart(state.chart, BANDS, fill)
-        }
-    }
-}
-
-/** Map and charts above the readings, or beside them when the screen is wide. */
-@Composable
-private fun ViewsAndContent(
-    modifier: Modifier,
-    views: @Composable (Modifier) -> Unit,
-    content: @Composable (Modifier) -> Unit,
-) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        if (maxWidth > maxHeight) {
-            Row {
-                views(Modifier.weight(1f).fillMaxHeight())
-                content(Modifier.weight(1f))
-            }
-        } else {
-            Column {
-                views(Modifier.fillMaxWidth().weight(0.4f))
-                content(Modifier.weight(0.6f))
+            Phase.PAUSED -> {
+                OutlinedButton(onResume, button) { Text(stringResource(R.string.resume)) }
+                Button(onStop, button) { Text(stringResource(R.string.stop_and_see_results), textAlign = TextAlign.Center) }
             }
         }
     }
@@ -182,170 +334,70 @@ private fun CalibrationReminder(onCalibrate: () -> Unit, onContinue: () -> Unit,
     )
 }
 
-@Composable
-private fun MeasurementContent(
-    state: MeasurementUiState,
-    location: LocationState,
-    gainDb: Double?,
-    permissionDenied: Boolean,
-    onLocationPermissionResult: () -> Unit,
-    onSelectMode: (SamplingMode) -> Unit,
-    onHeightChange: (String) -> Unit,
-    onSelectArea: (AreaType) -> Unit,
-    onStart: () -> Unit,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onStop: () -> Unit,
-    onCalibrate: () -> Unit,
-    onOpenSaved: () -> Unit,
-    onOpenGuidance: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val active = state.phase == Phase.RUNNING || state.phase == Phase.PAUSED
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(stringResource(R.string.leq_label), style = MaterialTheme.typography.titleLarge)
-        Text(formatDb(state.reading?.leqDb), fontSize = 88.sp, lineHeight = 96.sp)
-        if (gainDb == null) {
-            Text(
-                stringResource(R.string.not_calibrated),
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-            )
-        } else {
-            Text(stringResource(R.string.calibrated, formatGain(gainDb)), textAlign = TextAlign.Center)
-        }
+// Previews: sample data only lives here.
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            when (state.phase) {
-                Phase.IDLE, Phase.FINISHED -> Button(onStart, enabled = state.heightM != null) {
-                    Text(stringResource(R.string.start))
-                }
-                Phase.RUNNING -> OutlinedButton(onPause) { Text(stringResource(R.string.pause)) }
-                Phase.PAUSED -> Button(onResume) { Text(stringResource(R.string.resume)) }
-            }
-            if (active) Button(onStop) { Text(stringResource(R.string.stop)) }
-        }
+internal object PreviewSamples {
+    const val NOW = 1_766_570_400_000L // 24 Dec 2025, 10:00 UTC
 
-        if (!active) TextButton(onOpenGuidance) { Text(stringResource(R.string.guide_title)) }
+    val fix = GeoFix(23.0225, 72.5714, accuracyM = 4.2f, speedMps = 0.9f, altitudeM = 53.0, timeMillis = NOW)
 
-        if (permissionDenied) PermissionDeniedNotice()
-        state.message?.let { Text(stringResource(it), textAlign = TextAlign.Center) }
+    val location = LocationState(permitted = true, fix = fix, headingDeg = 128, heldCorrectly = true)
 
-        val laeqDb = state.result?.laeq ?: state.reading?.laeqDb
-        if (laeqDb != null && state.area != null) LimitCard(laeqDb, state.area, state.period)
-        state.quality?.let { QualityCard(it) }
-        state.result?.let { HealthCard(it.laeq, state.period) }
+    val calibration = Calibration(
+        CalibrationMethod.CLASS_1_METER,
+        listOf(
+            CalibrationPoint(50.2, 45.9), CalibrationPoint(60.1, 55.6), CalibrationPoint(70.0, 65.7),
+            CalibrationPoint(80.3, 75.8), CalibrationPoint(90.1, 85.9),
+        ),
+        InputPath.UNPROCESSED,
+        NOW - 40L * 24 * 3600 * 1000,
+    )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModeChip(SamplingMode.FAST, R.string.mode_fast, state.mode, !active, onSelectMode)
-            ModeChip(SamplingMode.SLOW, R.string.mode_slow, state.mode, !active, onSelectMode)
-        }
-
-        if (!active) {
-            AreaSelector(state.area, onSelectArea)
-            HeightField(state.heightText, state.heightM == null, onHeightChange)
-        }
-
-        if (!active) {
-            TextButton(onCalibrate) {
-                Text(stringResource(if (gainDb == null) R.string.calibrate else R.string.recalibrate))
-            }
-            TextButton(onOpenSaved) { Text(stringResource(R.string.saved_title)) }
-        }
-
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ValueRow(stringResource(R.string.duration), formatDuration(state.reading?.elapsedMillis ?: 0))
-                ValueRow(stringResource(R.string.laeq), formatDb(laeqDb))
-                state.result?.let { ResultRows(it) }
-            }
-        }
-
-        LocationStatus(location, onLocationPermissionResult)
-
-        Text(
-            stringResource(
-                when (state.inputPath) {
-                    InputPath.UNPROCESSED -> R.string.input_unprocessed
-                    InputPath.VOICE_RECOGNITION -> R.string.input_voice_recognition
-                },
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            stringResource(R.string.developed_by),
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-        )
+    fun levels(count: Int): List<LevelSample> = List(count) { i ->
+        val db = 58 + 7 * kotlin.math.sin(i / 9.0) + (i % 7) * 0.8
+        LevelSample(db, DoubleArray(BANDS.size) { b -> db - 6 - kotlin.math.abs(b - 17) * 1.3 })
     }
-}
 
-@Composable
-private fun HeightField(text: String, invalid: Boolean, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = text,
-        onValueChange = onChange,
-        label = { Text(stringResource(R.string.height)) },
-        supportingText = if (invalid) ({ Text(stringResource(R.string.height_range)) }) else null,
-        isError = invalid,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+    fun running(phase: Phase = Phase.RUNNING) = MeasurementUiState(
+        inputPath = InputPath.UNPROCESSED,
+        phase = phase,
+        reading = LiveReading(leqDb = 63.4, laeqDb = 61.8, elapsedMillis = 47_000),
+        minDb = 52.1,
+        maxDb = 71.9,
+        chart = liveChart(levels(240), firstIndex = 136, sampleMillis = 125),
+        area = AreaType.RESIDENTIAL,
+        clippedAtMillis = if (phase == Phase.RUNNING) NOW - 500 else null,
     )
 }
 
 @Composable
-private fun ModeChip(
-    mode: SamplingMode,
-    label: Int,
-    selected: SamplingMode,
-    enabled: Boolean,
-    onSelect: (SamplingMode) -> Unit,
-) {
-    FilterChip(
-        selected = mode == selected,
-        onClick = { onSelect(mode) },
-        label = { Text(stringResource(label)) },
-        enabled = enabled,
-    )
-}
-
-@Composable
-private fun ResultRows(result: NoiseIndices) {
-    ValueRow(stringResource(R.string.minimum), formatDb(result.min))
-    ValueRow(stringResource(R.string.maximum), formatDb(result.max))
-    ValueRow("L10", formatDb(result.l10))
-    ValueRow("L50", formatDb(result.l50))
-    ValueRow("L90", formatDb(result.l90))
-    ValueRow(stringResource(R.string.noise_climate), formatDb(result.noiseClimate))
-    ValueRow(stringResource(R.string.noise_pollution_level), formatDb(result.noisePollutionLevel))
-    ValueRow(stringResource(R.string.traffic_noise_index), formatDb(result.trafficNoiseIndex))
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun FinishedPreview() {
-    MyNoiseAppTheme {
+private fun MeasurementPreview(state: MeasurementUiState, dark: Boolean, gainDb: Double?) {
+    MyNoiseAppTheme(dark) {
         MeasurementContent(
-            state = MeasurementUiState(
-                inputPath = InputPath.UNPROCESSED,
-                phase = Phase.FINISHED,
-                reading = LiveReading(64.2, 66.1, 45_000),
-                result = NoiseIndices(66.1, 52.3, 81.0, 69.4, 63.0, 55.8),
-            ),
-            location = LocationState(permitted = true, headingDeg = 120),
-            gainDb = 3.5,
-            permissionDenied = false,
-            onHeightChange = {}, onSelectArea = {}, onOpenSaved = {}, onOpenGuidance = {},
-            onSelectMode = {}, onStart = {}, onPause = {}, onResume = {}, onStop = {}, onCalibrate = {}, onLocationPermissionResult = {},
+            state = state,
+            location = PreviewSamples.location,
+            gainDb = gainDb,
+            nowMillis = PreviewSamples.NOW,
+            onLocationPermissionResult = {}, onSelectMode = {}, onStart = {}, onPause = {}, onResume = {},
+            onStop = {}, onCalibrate = {}, onOpenResult = {},
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }
+
+@Preview(name = "Measuring, light", heightDp = 1100)
+@Composable
+private fun MeasuringLightPreview() = MeasurementPreview(PreviewSamples.running(), dark = false, gainDb = 4.4)
+
+@Preview(name = "Measuring, dark", heightDp = 1100)
+@Composable
+private fun MeasuringDarkPreview() = MeasurementPreview(PreviewSamples.running(), dark = true, gainDb = 4.4)
+
+@Preview(name = "Ready, light")
+@Composable
+private fun ReadyLightPreview() =
+    MeasurementPreview(MeasurementUiState(InputPath.UNPROCESSED, area = AreaType.COMMERCIAL), dark = false, gainDb = null)
+
+@Preview(name = "Paused, dark")
+@Composable
+private fun PausedDarkPreview() = MeasurementPreview(PreviewSamples.running(Phase.PAUSED), dark = true, gainDb = null)

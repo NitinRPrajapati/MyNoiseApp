@@ -6,7 +6,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 /** Width of the live time axis. */
-const val LIVE_SPAN_MILLIS = 60_000
+const val LIVE_SPAN_MILLIS = 30_000
 
 /** Enough for a minute of fast samples; more could not be told apart on a phone screen. */
 const val MAX_COLUMNS = 480
@@ -33,7 +33,7 @@ class ChartData(
     val condensed: Boolean get() = columns.any { it.minDb != it.maxDb }
 }
 
-/** The last minute, where [samples] start at sample number [firstIndex] of the measurement. */
+/** The last 30 seconds, where [samples] start at sample number [firstIndex] of the measurement. */
 fun liveChart(samples: List<LevelSample>, firstIndex: Int, sampleMillis: Int): ChartData? {
     if (samples.isEmpty()) return null
     return ChartData(
@@ -69,16 +69,6 @@ fun wholeChart(samples: List<LevelSample>, sampleMillis: Int, maxColumns: Int = 
 
 private fun bandAverages(samples: List<LevelSample>) = DoubleArray(samples.first().bandLeqDb.size) { band ->
     energyAverage(DoubleArray(samples.size) { samples[it].bandLeqDb[band] })
-}
-
-/** Whole tens enclosing the levels, at least 30 dB apart so that small changes do not look dramatic. */
-fun levelAxis(minDb: Double, maxDb: Double): IntRange {
-    var low = floor(minDb / 10).toInt() * 10
-    var high = ceil(maxDb / 10).toInt() * 10
-    while (high - low < 30) {
-        if (high - maxDb <= minDb - low) high += 10 else low -= 10
-    }
-    return low..high
 }
 
 /** Multiples of a round interval within the time axis, at most seven. */

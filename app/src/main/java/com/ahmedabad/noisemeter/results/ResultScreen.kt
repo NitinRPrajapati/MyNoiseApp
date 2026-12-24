@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -196,17 +197,31 @@ private fun ResultContent(details: ResultDetails, onSelectArea: ((AreaType) -> U
         IndexRow(stringResource(R.string.noise_climate_short), details.noiseClimateDb)
         IndexRow(stringResource(R.string.noise_pollution_level_short), details.noisePollutionLevelDb)
         IndexRow(stringResource(R.string.traffic_noise_index_short), details.trafficNoiseIndexDb)
-        Column {
-            Text(stringResource(R.string.noise_exposure_index_short), style = MaterialTheme.typography.bodyLarge)
-            EmptyState(stringResource(R.string.nei_not_built))
-        }
+        val nei = details.noiseExposureIndex
+        ReadingRow(
+            stringResource(R.string.noise_exposure_index_short),
+            nei?.let { String.format(Locale.getDefault(), "%.2f", it) } ?: "—",
+            style = ReadingSmall,
+        )
+        Text(
+            stringResource(if (nei == null) R.string.nei_needs_area else R.string.nei_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.secondaryText,
+        )
     }
 
-    Section(title = stringResource(R.string.time_at_level)) {
-        if (details.levels.isEmpty()) {
-            EmptyState(stringResource(R.string.time_at_level_unknown))
+    Section(title = stringResource(R.string.rne_title)) {
+        val repartition = details.repartition
+        if (repartition == null) {
+            EmptyState(stringResource(R.string.rne_unknown))
         } else {
-            for ((levelClass, share) in details.levelShares) ShareBar(levelClass, share)
+            val total = repartition.values.sum()
+            for ((levelClass, count) in repartition) ShareBar(levelClass, count.toDouble() / total)
+            Text(
+                pluralStringResource(R.plurals.rne_note, total, total),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.secondaryText,
+            )
         }
     }
 
@@ -224,7 +239,7 @@ private fun IndexRow(label: String, value: Double?) {
     ReadingRow(label, formatDb(value) + " " + stringResource(R.string.unit_dba), style = ReadingSmall)
 }
 
-/** One level class: name and range, a bar for its share of the time, and the percentage. */
+/** One level class: name and range, a bar for its share of the time (RNE_k), and the percentage. */
 @Composable
 private fun ShareBar(levelClass: LevelClass, share: Double) {
     Column(Modifier.fillMaxWidth()) {
@@ -234,7 +249,7 @@ private fun ShareBar(levelClass: LevelClass, share: Double) {
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text(String.format(Locale.getDefault(), "%.0f %%", share * 100), style = ReadingSmall, fontWeight = FontWeight.Medium)
+            Text(String.format(Locale.getDefault(), "%.1f %%", share * 100), style = ReadingSmall, fontWeight = FontWeight.Medium)
         }
         Box(Modifier.fillMaxWidth().height(12.dp).background(appColors.divider, MaterialTheme.shapes.small)) {
             if (share > 0) {
@@ -295,6 +310,7 @@ private fun previewDetails() = ResultDetails(
     ),
     levels = DoubleArray(300) { 48 + (it * 37 % 31).toDouble() },
     saved = null,
+    samplingIntervalMillis = 1000,
 )
 
 @Composable

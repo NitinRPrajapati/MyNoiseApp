@@ -32,11 +32,11 @@ enum class LevelClass(
             return entries.last { shown >= it.fromDb }
         }
 
-        /** Fraction of [levels] in each class, in class order; all zero if there are none. */
-        fun shares(levels: DoubleArray): Map<LevelClass, Double> {
+        /** How many of [levels] fall in each class, in class order. */
+        fun counts(levels: DoubleArray): Map<LevelClass, Int> {
             val counts = IntArray(entries.size)
             for (level in levels) counts[of(level).ordinal]++
-            return entries.associateWith { if (levels.isEmpty()) 0.0 else counts[it.ordinal].toDouble() / levels.size }
+            return entries.associateWith { counts[it.ordinal] }
         }
     }
 }

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 MyNoiseApp is an Android app for citizen noise-pollution measurement: LAeq from the phone's primary microphone, tagged with location and assessed against Indian CPCB limits. The full specification is `docs/requirement.md`; read the relevant numbered items before building a feature.
 
-**Current state:** the acoustic calculations and live measurement (microphone, start/pause/resume/stop, results), calibration against a sound level meter (one per microphone source), GPS/compass tagging with a live map, saving/exporting measurements, charts (level, spectrum, spectrogram), comparison with CPCB limits, WHO health effects, the measurement quality score, user guidance (spec items 16-24), settings and the About/licences pages work. Two noise indices (see Acoustics package), the reference meter's model and serial number, and the server connection are not built yet; the UI shows empty states for them, never invented values. Update this file as that changes.
+**Current state:** the acoustic calculations and live measurement (microphone, start/pause/resume/stop, results), calibration against a sound level meter (one per microphone source), GPS/compass tagging with a live map, saving/exporting measurements, charts (level, spectrum, spectrogram), comparison with CPCB limits (including NEI and RNE), WHO health effects, the measurement quality score, user guidance (spec items 16-24), settings and the About/licences pages work. The reference meter's model and serial number, and the server connection are not built yet; the UI shows empty states for them, never invented values. Update this file as that changes.
 
 ## Commands
 
@@ -49,7 +49,7 @@ Pure Kotlin with no Android imports, so it runs in JVM tests. Flow: audio chunks
 - `LevelSample` levels are relative to digital full scale, not dB SPL. Add the device offset and calibration correction before display, statistics or CPCB comparison.
 - `laeqDb` is A-weighted; `bandLeqDb` is unweighted.
 - `LeqSampler` is stateful: use one instance per continuous stream.
-- Noise Exposure Index and "Repartitioned Noise Exposure" are not implemented: their formulas await a decision from the user.
+- NEI and RNE use the user's formulas. NEI = LAeq,T / Llimit (`noiseExposureIndex` in the Assessment package, from LAeq rounded to 0.1 dB; null without an area). RNE_k = n_k / N × 100 over one-second LAeq values (`NoiseIndices.oneSecondLevels`; in Fast mode each second is the energy average of eight samples) counted per `LevelClass`. Both are shown on Result and in Methods and limits; they are not written to the files.
 
 ## Measurement package
 

@@ -1,11 +1,13 @@
 package com.ahmedabad.noisemeter.results
 
+import com.ahmedabad.noisemeter.acoustics.NoiseIndices
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.assessment.LimitPeriod
 import com.ahmedabad.noisemeter.assessment.Quality
 import com.ahmedabad.noisemeter.assessment.QualityFactor
 import com.ahmedabad.noisemeter.assessment.QualityFinding
 import com.ahmedabad.noisemeter.assessment.differenceFromLimit
+import com.ahmedabad.noisemeter.assessment.noiseExposureIndex as neiOf
 import com.ahmedabad.noisemeter.storage.MeasurementRecord
 import com.ahmedabad.noisemeter.storage.SavedDetails
 import com.ahmedabad.noisemeter.storage.SavedMeasurement
@@ -16,7 +18,8 @@ import java.time.Instant
  * What the Result page shows, from a measurement just finished or one read back from its files. Any
  * value an older file lacks is null and shown as unknown, never estimated.
  *
- * @property levels each sample's LAeq, for the time spent in each level class.
+ * @property levels each sample's LAeq, in order.
+ * @property samplingIntervalMillis the duration of each of [levels]; null if unknown.
  * @property saved where its files are; null until a new measurement has been saved.
  */
 class ResultDetails(
@@ -37,6 +40,7 @@ class ResultDetails(
     val quality: Quality?,
     val levels: DoubleArray,
     val saved: SavedMeasurement?,
+    val samplingIntervalMillis: Int?,
     private val savedScore: Int? = null,
 ) {
     /** The score, also from files whose findings this version cannot read. */
@@ -47,7 +51,21 @@ class ResultDetails(
     /** From LAeq rounded to 0.1 dB, so it agrees with the number on screen. */
     val differenceDb: Double? get() = laeqDb?.let { laeq -> limitDb?.let { differenceFromLimit(laeq, it) } }
 
-    val levelShares: Map<LevelClass, Double> get() = LevelClass.shares(levels)
+    /** NEI = LAeq / CPCB limit; null without an area. */
+    val noiseExposureIndex: Double? get() = laeqDb?.let { laeq -> limitDb?.let { neiOf(laeq, it) } }
+
+    /**
+     * Repartition of Noise Exposure: n_k, the number of one-second LAeq values in each level class k
+     * (under 45 to over 75 dB(A)); RNE_k = n_k / N × 100. Null if the samples or their interval are unknown.
+     */
+    val repartition: Map<LevelClass, Int>? by lazy {
+        val interval = samplingIntervalMillis
+        if (levels.isEmpty() || interval == null || interval <= 0 || 1000 % interval != 0) {
+            null
+        } else {
+            LevelClass.counts(NoiseIndices.oneSecondLevels(levels, 1000 / interval))
+        }
+    }
 
     companion object {
         fun of(record: MeasurementRecord, saved: SavedMeasurement?): ResultDetails {
@@ -70,6 +88,7 @@ class ResultDetails(
                 quality = record.quality,
                 levels = DoubleArray(record.samples.size) { record.samples[it].level.laeqDb },
                 saved = saved,
+                samplingIntervalMillis = record.mode.durationMillis,
             )
         }
 
@@ -91,6 +110,7 @@ class ResultDetails(
             quality = details.info["quality_findings"]?.let(::parseQuality),
             levels = details.levels,
             saved = details.measurement,
+            samplingIntervalMillis = details.number("sampling_interval_s")?.let { Math.round(it * 1000).toInt() },
             savedScore = details.info["quality_score"]?.toIntOrNull(),
         )
 

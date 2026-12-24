@@ -36,6 +36,20 @@ data class NoiseIndices(
             )
         }
 
+        /**
+         * One LAeq per second from samples of [samplesPerSecond] each, energy-averaged in order; a last,
+         * incomplete second is averaged over the samples it has. Samples never span a pause, but one
+         * second may join the samples on either side of a pause.
+         */
+        fun oneSecondLevels(laeqSamples: DoubleArray, samplesPerSecond: Int): DoubleArray {
+            require(samplesPerSecond >= 1) { "At least one sample per second is required" }
+            if (samplesPerSecond == 1) return laeqSamples.copyOf()
+            return DoubleArray((laeqSamples.size + samplesPerSecond - 1) / samplesPerSecond) { second ->
+                val from = second * samplesPerSecond
+                energyAverage(laeqSamples.copyOfRange(from, minOf(from + samplesPerSecond, laeqSamples.size)))
+            }
+        }
+
         /** Level exceeded for [percent] % of the time, interpolating between neighbouring samples. */
         private fun exceededLevel(ascending: DoubleArray, percent: Int): Double {
             val rank = (ascending.size - 1) * (100 - percent) / 100.0

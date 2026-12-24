@@ -47,10 +47,8 @@ fun MethodsAndLimitsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Formula(R.string.formula_nc_name, R.string.formula_nc)
             Formula(R.string.formula_lnp_name, R.string.formula_lnp)
             Formula(R.string.formula_tni_name, R.string.formula_tni)
-            Column {
-                Text(stringResource(R.string.noise_exposure_index_short), style = MaterialTheme.typography.titleSmall)
-                EmptyState(stringResource(R.string.nei_not_built))
-            }
+            Formula(R.string.formula_nei_name, R.string.formula_nei)
+            Formula(R.string.formula_rne_name, R.string.formula_rne)
             Formula(R.string.formula_correction_name, R.string.formula_correction)
         }
         Section(title = stringResource(R.string.signal_chain_title)) {

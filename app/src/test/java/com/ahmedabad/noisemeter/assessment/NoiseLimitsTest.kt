@@ -6,6 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NoiseLimitsTest {
+    @Test
+    fun noiseExposureIndex_isLaeqOverTheLimit() {
+        assertEquals(1.0, noiseExposureIndex(55.0, 55), 1e-12)
+        assertEquals(62.7 / 55, noiseExposureIndex(62.66, 55), 1e-12) // from LAeq as displayed
+        assertEquals(40.0 / 50, noiseExposureIndex(40.0, 50), 1e-12)
+    }
+
     private val india = ZoneId.of("Asia/Kolkata")
 
     private fun periodAt(hour: Int, minute: Int) = LimitPeriod.at(

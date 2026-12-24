@@ -31,5 +31,11 @@ enum class AreaType(val dayLimitDb: Int, val nightLimitDb: Int) {
     }
 }
 
+/**
+ * Noise Exposure Index, NEI = LAeq,T / Llimit, with Llimit the CPCB limit of the area for the period.
+ * Above 1 means above the limit. From the level as displayed, to 0.1 dB, like [differenceFromLimit].
+ */
+fun noiseExposureIndex(laeqDb: Double, limitDb: Int): Double = (laeqDb * 10).roundToInt() / 10.0 / limitDb
+
 /** How far a level is above (positive) or below its limit, from the level as displayed, to 0.1 dB. */
 fun differenceFromLimit(laeqDb: Double, limitDb: Int): Double = ((laeqDb * 10).roundToInt() - limitDb * 10) / 10.0

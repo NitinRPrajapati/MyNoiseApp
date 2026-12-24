@@ -233,9 +233,14 @@
     <string name="noise_pollution_level_short">Noise pollution level (LNP)</string>
     <string name="traffic_noise_index_short">Traffic noise index (TNI)</string>
     <string name="noise_exposure_index_short">Noise exposure index (NEI)</string>
-    <string name="nei_not_built">Not available yet: its formula has not been decided.</string>
-    <string name="time_at_level">Time spent at each level, dB(A)</string>
-    <string name="time_at_level_unknown">The samples of this measurement could not be read.</string>
+    <string name="nei_note">LAeq divided by the CPCB limit of the area. Above 1.00 means above the limit.</string>
+    <string name="nei_needs_area">Needs the area type, for its CPCB limit.</string>
+    <string name="rne_title">Repartition of noise exposure (RNE), dB(A)</string>
+    <string name="rne_unknown">The samples of this measurement could not be read.</string>
+    <plurals name="rne_note">
+        <item quantity="one">Share of %1$d one-second LAeq value in each level range: RNE = n ÷ N × 100.</item>
+        <item quantity="other">Share of %1$d one-second LAeq values in each level range: RNE = n ÷ N × 100.</item>
+    </plurals>
     <string name="health_heading">If this level is typical of this place</string>
     <string name="health_unknown">Not available: the level or the time of day was not recorded.</string>
     <string name="quality_heading">Quality %1$d / 10, %2$s</string>
@@ -370,6 +375,10 @@
     <string name="formula_lnp">LNP = LAeq + (L10 − L90)</string>
     <string name="formula_tni_name">Traffic noise index</string>
     <string name="formula_tni">TNI = 4 (L10 − L90) + L90 − 30</string>
+    <string name="formula_nei_name">Noise exposure index</string>
+    <string name="formula_nei">NEI = LAeq,T ÷ Llimit, with Llimit the CPCB limit of the area for the day or night, in dB(A). LAeq is first rounded to 0.1 dB.</string>
+    <string name="formula_rne_name">Repartition of noise exposure</string>
+    <string name="formula_rne">RNE_k = (n_k ÷ N) × 100, with N the number of one-second LAeq values and n_k those in range k: under 45, 45–55, 55–65, 65–75 and 75 dB(A) or more. In Fast mode each second is the energy average of its eight 0.125 s samples.</string>
     <string name="formula_correction_name">Calibration correction</string>
     <string name="formula_correction">C = meter LAeq − phone LAeq, the mean over all points. Every reading = phone level + C.</string>
     <string name="signal_chain_title">Signal chain</string>

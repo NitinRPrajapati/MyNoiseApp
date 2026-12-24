@@ -7,6 +7,7 @@ import com.ahmedabad.noisemeter.storage.SavedMeasurement
 import com.ahmedabad.noisemeter.storage.SavedPosition
 import com.ahmedabad.noisemeter.storage.parseCsvLine
 import com.ahmedabad.noisemeter.storage.readDetails
+import com.ahmedabad.noisemeter.ui.LevelClass
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -49,6 +50,10 @@ class SavedDetailsTest {
         assertEquals(5, details.quality!!.findings.size)
         assertEquals(details.quality!!.score, details.qualityScore)
         assertEquals(details.limitDb, AreaType.RESIDENTIAL.limitDb(details.period!!))
+        assertEquals(62.1 / 45, details.noiseExposureIndex!!, 1e-12)
+        val repartition = details.repartition!!
+        assertEquals(3, repartition.getValue(LevelClass.LOUD)) // 61, 62 and 63 dB(A), one per second
+        assertEquals(3, repartition.values.sum())
     }
 
     @Test
@@ -62,6 +67,8 @@ class SavedDetailsTest {
         assertNull(details.quality)
         assertNull(details.qualityScore)
         assertEquals(0, details.levels.size)
+        assertNull(details.noiseExposureIndex)
+        assertNull(details.repartition)
     }
 
     @Test
@@ -82,5 +89,19 @@ class SavedDetailsTest {
     @Test
     fun unreadableInfo_givesNothing() {
         assertNull(readDetails(SavedMeasurement(File(temporary.root, "missing"))))
+    }
+
+    @Test
+    fun repartition_usesOneSecondLevelsInFastMode() {
+        val fast = ResultDetails(
+            null, null, null, AreaType.COMMERCIAL, LimitPeriod.DAY, 66.0, null, null, null, null, null, null, null, null, null,
+            // Second 1 averages 40 and 50 dB(A) samples to 47.4: one value in 45-55, not four in each of two ranges.
+            levels = DoubleArray(8) { if (it < 4) 40.0 else 50.0 } + DoubleArray(8) { 70.0 },
+            saved = null,
+            samplingIntervalMillis = 125,
+        )
+        val repartition = fast.repartition!!
+        assertEquals(listOf(0, 1, 0, 1, 0), LevelClass.entries.map { repartition.getValue(it) })
+        assertEquals(66.0 / 65, fast.noiseExposureIndex!!, 1e-12)
     }
 }

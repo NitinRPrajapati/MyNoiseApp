@@ -18,17 +18,13 @@ class LevelClassTest {
     }
 
     @Test
-    fun shares_countSamplesPerClass() {
-        val shares = LevelClass.shares(doubleArrayOf(40.0, 50.0, 50.0, 80.0))
-        assertEquals(0.25, shares.getValue(LevelClass.QUIET), 1e-9)
-        assertEquals(0.5, shares.getValue(LevelClass.MODERATE), 1e-9)
-        assertEquals(0.0, shares.getValue(LevelClass.LOUD), 1e-9)
-        assertEquals(0.25, shares.getValue(LevelClass.EXTREME), 1e-9)
-        assertEquals(1.0, shares.values.sum(), 1e-9)
+    fun counts_samplesPerClass() {
+        val counts = LevelClass.counts(doubleArrayOf(40.0, 50.0, 50.0, 80.0))
+        assertEquals(listOf(1, 2, 0, 0, 1), LevelClass.entries.map { counts.getValue(it) })
     }
 
     @Test
-    fun shares_ofNothingAreZero() {
-        assertEquals(0.0, LevelClass.shares(DoubleArray(0)).values.sum(), 1e-9)
+    fun counts_ofNothingAreZero() {
+        assertEquals(0, LevelClass.counts(DoubleArray(0)).values.sum())
     }
 }

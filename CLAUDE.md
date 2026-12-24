@@ -29,6 +29,7 @@ Use `.\gradlew.bat` in PowerShell, `./gradlew` in Bash.
 - AGP 9 has built-in Kotlin support, so `org.jetbrains.kotlin.android` is deliberately not applied; only the Compose compiler plugin is.
 - Dependencies and versions go in `gradle/libs.versions.toml`. Repositories can only be declared in `settings.gradle.kts` (`FAIL_ON_PROJECT_REPOS`).
 - Release builds run R8 through the `optimization { }` block, limited by `packageScope` to `androidx`, `kotlin` and `kotlinx`. Keep rules live in `app/src/main/keepRules/`, not `proguard-rules.pro`.
+- Release signing reads `keystore.properties` in the project root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). It and the key are never committed; without the file the release build is unsigned. `:app:bundleRelease` builds the Play Store bundle.
 - The configuration cache is enabled, so custom build logic must be compatible with it.
 
 ## UI and navigation

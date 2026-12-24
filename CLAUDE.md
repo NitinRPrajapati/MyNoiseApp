@@ -49,7 +49,7 @@ Pure Kotlin with no Android imports, so it runs in JVM tests. Flow: audio chunks
 - `LevelSample` levels are relative to digital full scale, not dB SPL. Add the device offset and calibration correction before display, statistics or CPCB comparison.
 - `laeqDb` is A-weighted; `bandLeqDb` is unweighted.
 - `LeqSampler` is stateful: use one instance per continuous stream.
-- NEI and RNE use the user's formulas. NEI = LAeq,T / Llimit (`noiseExposureIndex` in the Assessment package, from LAeq rounded to 0.1 dB; null without an area). RNE_k = n_k / N × 100 over one-second LAeq values (`NoiseIndices.oneSecondLevels`; in Fast mode each second is the energy average of eight samples) counted per `LevelClass`. Both are shown on Result and in Methods and limits; they are not written to the files.
+- NEI and RNE use the user's formulas. NEI = LAeq,T / Llimit (`noiseExposureIndex` in the Assessment package, from LAeq rounded to 0.1 dB; null without an area). RNE_k = n_k / N × 100 over one-second LAeq values (`NoiseIndices.oneSecondLevels`; in Fast mode each second is the energy average of eight samples) counted per `LevelClass`. Both are shown on Result and in Methods and limits, and written to `_info.csv` (`noise_exposure_index`, `rne_seconds`, `rne_<range>_pct`). `LevelClass.repartition` is the one calculation for screen and file.
 
 ## Measurement package
 
@@ -89,7 +89,7 @@ Stop → `MeasurementRecord` → `MeasurementStore.save` writes one folder per m
 - The saved list reads its summary back from `_info.csv`, so keep `STARTED_UTC`, `DURATION_S` and `LAEQ_DB` readable in old files.
 - Files use `Locale.ROOT` and empty cells for unknown values. Sample times mark the end of each sample.
 - `height_above_ground_m` is typed by the user (default 1.5; New measurement advises 1.2 to 1.5 m); `gps_altitude_m` is a different quantity.
-- `ExportOptions` (from Settings: time stamp columns, high-speed tagging, device rows) can only leave columns or rows out, never rename them. With the defaults the files are byte for byte those of earlier versions; `ExportOptionsTest` compares them with golden files in `app/src/test/resources/golden`, written by the code before options existed. Regenerate those only for a deliberate format change.
+- `ExportOptions` (from Settings: time stamp columns, high-speed tagging, device rows) can only leave columns or rows out, never rename them. With the defaults the files are byte for byte those of earlier versions, except for the NEI and RNE rows added to `_info.csv`; `ExportOptionsTest` compares them with golden files in `app/src/test/resources/golden`, written by the code before options existed, and lists the added rows. Add any further deliberate format change to that list rather than regenerating the golden files.
 - `SavedDetails.kt` reads a saved measurement back (all `_info.csv` rows, the LAeq and position columns of the CSV) for the Result page and the saved list. Values missing from older files stay unknown.
 - The `measurements` folder name is repeated in `res/xml` (FileProvider paths and cloud backup exclusions).
 - While measuring, `MeasurementJournal` appends new samples every 0.5 s to a hidden binary file in the same folder. `save` deletes it after success; `recover` (at launch) turns any left by a killed process into a normal saved measurement. Change its `VERSION` whenever the format changes, and add new `RecordedSample` or `MeasurementRecord` inputs to it.

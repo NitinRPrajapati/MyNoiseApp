@@ -1,6 +1,5 @@
 package com.ahmedabad.noisemeter.results
 
-import com.ahmedabad.noisemeter.acoustics.NoiseIndices
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.assessment.LimitPeriod
 import com.ahmedabad.noisemeter.assessment.Quality
@@ -58,14 +57,7 @@ class ResultDetails(
      * Repartition of Noise Exposure: n_k, the number of one-second LAeq values in each level class k
      * (under 45 to over 75 dB(A)); RNE_k = n_k / N × 100. Null if the samples or their interval are unknown.
      */
-    val repartition: Map<LevelClass, Int>? by lazy {
-        val interval = samplingIntervalMillis
-        if (levels.isEmpty() || interval == null || interval <= 0 || 1000 % interval != 0) {
-            null
-        } else {
-            LevelClass.counts(NoiseIndices.oneSecondLevels(levels, 1000 / interval))
-        }
-    }
+    val repartition: Map<LevelClass, Int>? by lazy { LevelClass.repartition(levels, samplingIntervalMillis) }
 
     companion object {
         fun of(record: MeasurementRecord, saved: SavedMeasurement?): ResultDetails {

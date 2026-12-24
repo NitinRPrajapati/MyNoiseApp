@@ -17,7 +17,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The golden files in test resources were written by the app before export options existed. */
+/**
+ * The golden files in test resources were written by the app before export options existed. Since
+ * then the info file has only gained the NEI and RNE rows, which [ADDED_INFO_ROWS] lists.
+ */
 class ExportOptionsTest {
     private val started = 1_766_000_000_000L
     private val bands = ThirdOctaveBand.forSampleRate(48_000)
@@ -28,7 +31,9 @@ class ExportOptionsTest {
     )
 
     /** The same record the golden files were written from. */
-    private val record = MeasurementRecord(
+    private val record = record(AreaType.RESIDENTIAL)
+
+    private fun record(area: AreaType?) = MeasurementRecord(
         listOf(sample(1, 1f), sample(2, 2f), sample(3, null, false)), bands, SamplingMode.SLOW, InputPath.UNPROCESSED,
         Calibration(
             CalibrationMethod.CLASS_2_METER,
@@ -36,7 +41,7 @@ class ExportOptionsTest {
             InputPath.UNPROCESSED,
             started - 5000,
         ),
-        1.5, started, AreaType.RESIDENTIAL, listOf("device_model" to "Model \"X\", 5G"), ZoneId.of("Asia/Kolkata"),
+        1.5, started, area, listOf("device_model" to "Model \"X\", 5G"), ZoneId.of("Asia/Kolkata"),
     )
 
     private fun golden(name: String) = javaClass.getResource("/golden/$name")!!.readText()
@@ -47,7 +52,34 @@ class ExportOptionsTest {
     fun defaults_writeExactlyTheFilesOfEarlierVersions() {
         assertEquals(golden("golden.csv"), written { record.writeCsv(it, ExportOptions()) })
         assertEquals(golden("golden.geojson"), written { record.writeGeoJson(it, ExportOptions()) })
-        assertEquals(golden("golden_info.csv"), written { record.writeInfo(it, ExportOptions()) })
+        val info = written { record.writeInfo(it, ExportOptions()) }
+        assertEquals(golden("golden_info.csv"), info.split("\r\n").filterNot { it.substringBefore(',') in ADDED_INFO_ROWS }.joinToString("\r\n"))
+    }
+
+    private fun infoRows(record: MeasurementRecord) =
+        written { record.writeInfo(it) }.lines().filter { it.isNotEmpty() }.associate { it.substringBefore(',') to it.substringAfter(',').trimEnd('\r') }
+
+    @Test
+    fun info_hasNeiAndRne() {
+        val rows = infoRows(record)
+        assertEquals("1.380", rows["noise_exposure_index"]) // 62.1 dB(A) / 45 dB(A), the residential night limit
+        assertEquals("3", rows["rne_seconds"])
+        assertEquals(listOf("0.0", "0.0", "100.0", "0.0", "0.0"), RNE_ROWS.map { rows[it] }) // 61, 62, 63 dB(A)
+        // The rows follow the limit difference, in this order.
+        val names = rows.keys.toList()
+        assertEquals(ADDED_INFO_ROWS, names.subList(names.indexOf(ABOVE_LIMIT_DB) + 1, names.indexOf(ABOVE_LIMIT_DB) + 1 + ADDED_INFO_ROWS.size))
+    }
+
+    @Test
+    fun info_withoutArea_leavesNeiEmpty() {
+        val rows = infoRows(record(area = null))
+        assertEquals("", rows["noise_exposure_index"])
+        assertEquals("100.0", rows["rne_55_65_pct"]) // RNE needs no limit
+    }
+
+    private companion object {
+        val RNE_ROWS = listOf("rne_under_45_pct", "rne_45_55_pct", "rne_55_65_pct", "rne_65_75_pct", "rne_75_plus_pct")
+        val ADDED_INFO_ROWS = listOf("noise_exposure_index", "rne_seconds") + RNE_ROWS
     }
 
     private fun header(options: ExportOptions) = written { record.writeCsv(it, options) }.lineSequence().first().split(",")

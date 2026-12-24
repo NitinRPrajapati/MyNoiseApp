@@ -2,7 +2,9 @@ package com.ahmedabad.noisemeter.storage
 
 import com.ahmedabad.noisemeter.assessment.differenceFromLimit
 import com.ahmedabad.noisemeter.assessment.healthRisks
+import com.ahmedabad.noisemeter.assessment.noiseExposureIndex
 import com.ahmedabad.noisemeter.measurement.RecordedSample
+import com.ahmedabad.noisemeter.ui.LevelClass
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -90,6 +92,9 @@ fun MeasurementRecord.writeGeoJson(out: Appendable, options: ExportOptions = Exp
 /** Session details as field,value rows. */
 fun MeasurementRecord.writeInfo(out: Appendable, options: ExportOptions = ExportOptions()) {
     val limitDb = area?.limitDb(period)
+    val levels = DoubleArray(samples.size) { samples[it].level.laeqDb }
+    val repartition = LevelClass.repartition(levels, mode.durationMillis)
+    val seconds = repartition?.values?.sum()
     val rows = listOfNotNull<Pair<String, Any?>>(
         "field" to "value",
         STARTED_UTC to utc(startedMillis),
@@ -115,6 +120,12 @@ fun MeasurementRecord.writeInfo(out: Appendable, options: ExportOptions = Export
         "cpcb_period" to period.name,
         "cpcb_limit_db" to limitDb,
         ABOVE_LIMIT_DB to limitDb?.let { differenceFromLimit(results.laeq, it).fixed(1) },
+        "noise_exposure_index" to limitDb?.let { noiseExposureIndex(results.laeq, it).fixed(3) },
+        // RNE: the percentage of the one-second LAeq values in each level range, and how many there are.
+        "rne_seconds" to seconds,
+        *LevelClass.entries.map { levelClass ->
+            "rne_${RNE_RANGES.getValue(levelClass)}_pct" to seconds?.let { 100.0 * repartition.getValue(levelClass) / it }?.fixed(1)
+        }.toTypedArray(),
         "who_long_term_risks" to healthRisks(results.laeq, period).joinToString(" ").ifEmpty { "none" },
         QUALITY_SCORE to quality.score,
         "quality_findings" to quality.findings.joinToString(" "),
@@ -133,6 +144,15 @@ fun MeasurementRecord.writeInfo(out: Appendable, options: ExportOptions = Export
     ) + if (options.deviceDetails) device else emptyList()
     for ((name, value) in rows) out.appendCsvRow(listOf(name, value))
 }
+
+/** The level ranges in RNE row names. */
+private val RNE_RANGES = mapOf(
+    LevelClass.QUIET to "under_45",
+    LevelClass.MODERATE to "45_55",
+    LevelClass.LOUD to "55_65",
+    LevelClass.VERY_LOUD to "65_75",
+    LevelClass.EXTREME to "75_plus",
+)
 
 private fun utc(epochMillis: Long): String = UTC_TIME.format(Instant.ofEpochMilli(epochMillis))
 

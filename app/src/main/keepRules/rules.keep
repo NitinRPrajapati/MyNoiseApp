@@ -4,9 +4,7 @@
 # For more details, see
 #   https://d.android.com/r/tools/r8/keep-rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Renaming moves classes to other packages. With packageScope limiting R8 to some packages, that
+# separated a Kotlin class from its package-private superclass and the app crashed at launch
+# (IllegalAccessError in kotlin.sequences). The app is open source, so hidden names have no value.
+-dontobfuscate

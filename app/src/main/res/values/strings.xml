@@ -490,7 +490,7 @@
     <string name="privacy_location_title">Location</string>
     <string name="privacy_location">GPS position, speed and compass direction are used to tag each sample and to draw the map, and only while the app is on screen.</string>
     <string name="privacy_storage_title">Storage</string>
-    <string name="privacy_storage">Measurements and calibrations are kept only in the app\'s own storage on this phone. They are left out of Android backups, and calibrations are also left out of transfers to a new phone. Deleting a measurement removes its files.</string>
+    <string name="privacy_storage">Measurements, calibrations and downloaded map images are kept only in the app\'s own storage on this phone. They are left out of Android backups, and calibrations and map images are also left out of transfers to a new phone. Deleting a measurement removes its files.</string>
     <string name="privacy_network_title">Network</string>
     <string name="privacy_network">The app has no server and sends no measurements anywhere. Map tiles are downloaded from OpenFreeMap, which sees your internet address and the map area shown, as any website would.</string>
     <string name="privacy_sharing_title">Sharing</string>

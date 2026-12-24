@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11 and lower. The calibration gain is only valid on the phone it was measured with.
-     Measurements hold location history and can exceed the backup size limit. -->
+     Measurements hold location history and can exceed the backup size limit.
+     mbgl-offline.db is MapLibre's cache of map images, which shows the areas viewed. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="calibration.xml" />
     <exclude domain="file" path="measurements/" />
+    <exclude domain="file" path="mbgl-offline.db" />
+    <exclude domain="file" path="mbgl-offline.db-journal" />
+    <exclude domain="file" path="mbgl-offline.db-wal" />
+    <exclude domain="file" path="mbgl-offline.db-shm" />
 </full-backup-content>

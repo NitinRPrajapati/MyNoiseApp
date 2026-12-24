@@ -41,7 +41,7 @@ Android's own backup, if you have it turned on, may copy the app's settings to y
 
 **Links.** Links in the app open in your browser, where the privacy policy of that website applies.
 
-The developer does not sell your data or share it with anyone.
+The developer does not sell your data. Apart from the map requests described above, the app does not share your data with anyone unless you choose to.
 
 ## Keeping and deleting your data
 

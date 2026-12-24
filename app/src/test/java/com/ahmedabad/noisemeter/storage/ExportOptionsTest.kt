@@ -19,7 +19,7 @@ import org.junit.Test
 
 /**
  * The golden files in test resources were written by the app before export options existed. Since
- * then the info file has only gained the NEI and RNE rows, which [ADDED_INFO_ROWS] lists.
+ * then the info file has only gained the NEI, RNE and interpretation rows, which [ADDED_INFO_ROWS] lists.
  */
 class ExportOptionsTest {
     private val started = 1_766_000_000_000L
@@ -71,15 +71,27 @@ class ExportOptionsTest {
     }
 
     @Test
+    fun info_hasInterpretationClasses() {
+        // NC 1.6 dB, TNI 37.6, NPL 63.7 dB, LAeq 62.1 dB(A) is 38 % above the 45 dB(A) limit, all at 55-65 dB(A).
+        assertEquals(
+            listOf("PURE_RESIDENTIAL_SILENCE", "ACCEPTABLE_LOW_ANNOYANCE", "ACCEPTABLE", "5 to 15", "HIGH", "MODERATE_URBAN_COMMERCIAL"),
+            CLASS_ROWS.map { infoRows(record)[it] },
+        )
+    }
+
+    @Test
     fun info_withoutArea_leavesNeiEmpty() {
         val rows = infoRows(record(area = null))
         assertEquals("", rows["noise_exposure_index"])
+        assertEquals("", rows["nei_class"])
+        assertEquals("MODERATE_URBAN_COMMERCIAL", rows["rne_class"])
         assertEquals("100.0", rows["rne_55_65_pct"]) // RNE needs no limit
     }
 
     private companion object {
         val RNE_ROWS = listOf("rne_under_45_pct", "rne_45_55_pct", "rne_55_65_pct", "rne_65_75_pct", "rne_75_plus_pct")
-        val ADDED_INFO_ROWS = listOf("noise_exposure_index", "rne_seconds") + RNE_ROWS
+        val CLASS_ROWS = listOf("nc_class", "tni_class", "npl_class", "npl_annoyed", "nei_class", "rne_class")
+        val ADDED_INFO_ROWS = listOf("noise_exposure_index", "rne_seconds") + RNE_ROWS + CLASS_ROWS
     }
 
     private fun header(options: ExportOptions) = written { record.writeCsv(it, options) }.lineSequence().first().split(",")

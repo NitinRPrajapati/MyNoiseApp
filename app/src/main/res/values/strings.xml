@@ -379,6 +379,74 @@
     <string name="formula_nei">NEI = LAeq,T ÷ Llimit, with Llimit the CPCB limit of the area for the day or night, in dB(A). LAeq is first rounded to 0.1 dB.</string>
     <string name="formula_rne_name">Repartition of noise exposure</string>
     <string name="formula_rne">RNE_k = (n_k ÷ N) × 100, with N the number of one-second LAeq values and n_k those in range k: under 45, 45–55, 55–65, 65–75 and 75 dB(A) or more. In Fast mode each second is the energy average of its eight 0.125 s samples.</string>
+    <!-- Interpretation of the indices: the app's own classes, not CPCB rules. -->
+    <string name="interpretation_title">What the indices mean</string>
+    <string name="interpretation_note">The app\'s own interpretation of the indices, not part of the CPCB rules. A value on a boundary goes to the higher class unless the range says otherwise.</string>
+    <string name="interpretation_range">Range</string>
+    <string name="interpretation_class">Class</string>
+    <string name="interpretation_current">This measurement</string>
+    <string name="interpretation_show_table">Show what %1$s means</string>
+    <string name="not_available">Not available</string>
+    <string name="close">Close</string>
+    <string name="nei_table_note">Classified by how far LAeq is above the CPCB limit: (NEI − 1) × 100 %. At or below the limit this is 0 % or less.</string>
+    <string name="rne_table_note">Checked from the top; the first match applies. Over 25 % means exactly 25 % is not enough.</string>
+    <string name="npl_annoyed">%1$s annoyed</string>
+
+    <string name="nc_pure_residential_silence">Pure residential silence</string>
+    <string name="nc_moderate_suburban_roads">Moderate suburban roads</string>
+    <string name="nc_high_traffic_nearby">High traffic nearby</string>
+    <string name="nc_range_low">0 to 5 dB</string>
+    <string name="nc_range_moderate">5 to 15 dB (15 included)</string>
+    <string name="nc_range_high">Over 15 dB</string>
+
+    <string name="tni_acceptable">Acceptable / low annoyance</string>
+    <string name="tni_moderate">Moderate annoyance</string>
+    <string name="tni_high">High / severe dissatisfaction</string>
+    <string name="tni_range_low">Below 74 (negative values included)</string>
+    <string name="tni_range_moderate">74 to 85 (85 included)</string>
+    <string name="tni_range_high">Over 85</string>
+
+    <string name="npl_calm">Calm</string>
+    <string name="npl_acceptable">Acceptable</string>
+    <string name="npl_moderate">Moderate</string>
+    <string name="npl_critical">Critical</string>
+    <string name="npl_extreme">Extreme</string>
+    <string name="npl_annoyed_calm">under 5 %</string>
+    <string name="npl_annoyed_acceptable">5 to 15 %</string>
+    <string name="npl_annoyed_moderate">15 to 35 %</string>
+    <string name="npl_annoyed_critical">35 to 70 %</string>
+    <string name="npl_annoyed_extreme">over 70 %</string>
+    <string name="npl_range_calm">Below 60 dB</string>
+    <string name="npl_range_acceptable">60 to 75 dB</string>
+    <string name="npl_range_moderate">75 to 85 dB</string>
+    <string name="npl_range_critical">85 to 100 dB (100 included)</string>
+    <string name="npl_range_extreme">Over 100 dB</string>
+
+    <string name="nei_no_annoyance">No annoyance</string>
+    <string name="nei_tolerable">Tolerable</string>
+    <string name="nei_noticeable">Noticeable</string>
+    <string name="nei_high">High</string>
+    <string name="nei_severe">Severe / critical</string>
+    <string name="nei_range_none">Below 2 %</string>
+    <string name="nei_range_tolerable">2 to 10 %</string>
+    <string name="nei_range_noticeable">10 to 25 %</string>
+    <string name="nei_range_high">25 to 55 % (55 included)</string>
+    <string name="nei_range_severe">Over 55 %</string>
+
+    <string name="rne_critical">Critical noise exposure</string>
+    <string name="rne_busy">Busy urban / high traffic</string>
+    <string name="rne_moderate_urban">Moderate urban commercial</string>
+    <string name="rne_calm">Calm / residential</string>
+    <string name="rne_quiet">Quiet</string>
+    <string name="rne_mixed">Mixed, no dominant level</string>
+    <string name="rne_range_critical">75 dB or more for over 25 % of the time</string>
+    <string name="rne_range_busy">65 to 75 dB for over 40 %</string>
+    <string name="rne_range_moderate_urban">55 to 65 dB for over 50 %</string>
+    <string name="rne_range_calm">45 to 55 dB for over 50 %</string>
+    <string name="rne_range_quiet">Under 45 dB for over 50 %</string>
+    <string name="rne_range_mixed">No match</string>
+    <string name="rne_short">Repartition of noise exposure (RNE)</string>
+
     <string name="formula_correction_name">Calibration correction</string>
     <string name="formula_correction">C = meter LAeq − phone LAeq, the mean over all points. Every reading = phone level + C.</string>
     <string name="signal_chain_title">Signal chain</string>

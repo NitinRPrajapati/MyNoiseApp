@@ -2,9 +2,18 @@ package com.ahmedabad.noisemeter.results
 
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.assessment.LimitPeriod
+import com.ahmedabad.noisemeter.assessment.NcClass
+import com.ahmedabad.noisemeter.assessment.NeiClass
+import com.ahmedabad.noisemeter.assessment.NplClass
 import com.ahmedabad.noisemeter.assessment.Quality
 import com.ahmedabad.noisemeter.assessment.QualityFactor
 import com.ahmedabad.noisemeter.assessment.QualityFinding
+import com.ahmedabad.noisemeter.assessment.RneClass
+import com.ahmedabad.noisemeter.assessment.TniClass
+import com.ahmedabad.noisemeter.assessment.ncClass
+import com.ahmedabad.noisemeter.assessment.neiClass
+import com.ahmedabad.noisemeter.assessment.nplClass
+import com.ahmedabad.noisemeter.assessment.tniClass
 import com.ahmedabad.noisemeter.assessment.differenceFromLimit
 import com.ahmedabad.noisemeter.assessment.noiseExposureIndex as neiOf
 import com.ahmedabad.noisemeter.storage.MeasurementRecord
@@ -58,6 +67,13 @@ class ResultDetails(
      * (under 45 to over 75 dB(A)); RNE_k = n_k / N × 100. Null if the samples or their interval are unknown.
      */
     val repartition: Map<LevelClass, Int>? by lazy { LevelClass.repartition(levels, samplingIntervalMillis) }
+
+    // Interpretation classes, from the values as calculated (from a saved file, as stored there).
+    val ncInterpretation: NcClass? get() = noiseClimateDb?.let { ncClass(it) }
+    val nplInterpretation: NplClass? get() = noisePollutionLevelDb?.let { nplClass(it) }
+    val tniInterpretation: TniClass? get() = trafficNoiseIndexDb?.let { tniClass(it) }
+    val neiInterpretation: NeiClass? get() = laeqDb?.let { laeq -> limitDb?.let { neiClass(laeq, it) } }
+    val rneInterpretation: RneClass? get() = repartition?.let { LevelClass.interpretRepartition(it) }
 
     companion object {
         fun of(record: MeasurementRecord, saved: SavedMeasurement?): ResultDetails {

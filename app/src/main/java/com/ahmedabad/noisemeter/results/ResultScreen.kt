@@ -1,6 +1,7 @@
 package com.ahmedabad.noisemeter.results
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,7 +44,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ahmedabad.noisemeter.R
 import com.ahmedabad.noisemeter.assessment.AreaType
+import com.ahmedabad.noisemeter.assessment.ClassMark
 import com.ahmedabad.noisemeter.assessment.HealthSection
+import com.ahmedabad.noisemeter.assessment.IndexClass
+import com.ahmedabad.noisemeter.assessment.InterpretationDialog
+import com.ahmedabad.noisemeter.assessment.InterpretedIndex
 import com.ahmedabad.noisemeter.assessment.LimitPeriod
 import com.ahmedabad.noisemeter.assessment.Quality
 import com.ahmedabad.noisemeter.assessment.QualityFinding
@@ -126,6 +133,7 @@ fun ResultScreen(
 @Composable
 private fun ResultContent(details: ResultDetails, onSelectArea: ((AreaType) -> Unit)?, exports: @Composable () -> Unit) {
     var choosingArea by rememberSaveable { mutableStateOf(false) }
+    var shownTable by rememberSaveable { mutableStateOf<InterpretedIndex?>(null) }
     if (choosingArea && onSelectArea != null) {
         AreaDialog(details.area, onSelect = {
             choosingArea = false
@@ -194,15 +202,16 @@ private fun ResultContent(details: ResultDetails, onSelectArea: ((AreaType) -> U
         IndexRow("L50", details.l50Db)
         IndexRow("L10", details.l10Db)
         IndexRow(stringResource(R.string.lmax), details.maxDb)
-        IndexRow(stringResource(R.string.noise_climate_short), details.noiseClimateDb)
-        IndexRow(stringResource(R.string.noise_pollution_level_short), details.noisePollutionLevelDb)
-        IndexRow(stringResource(R.string.traffic_noise_index_short), details.trafficNoiseIndexDb)
+        val dba = " " + stringResource(R.string.unit_dba)
+        InterpretedRow(InterpretedIndex.NC, details.noiseClimateDb?.let { formatDb(it) + dba }, details.ncInterpretation) { shownTable = it }
+        InterpretedRow(InterpretedIndex.NPL, details.noisePollutionLevelDb?.let { formatDb(it) + dba }, details.nplInterpretation) { shownTable = it }
+        InterpretedRow(InterpretedIndex.TNI, details.trafficNoiseIndexDb?.let { formatDb(it) + dba }, details.tniInterpretation) { shownTable = it }
         val nei = details.noiseExposureIndex
-        ReadingRow(
-            stringResource(R.string.noise_exposure_index_short),
-            nei?.let { String.format(Locale.getDefault(), "%.2f", it) } ?: "—",
-            style = ReadingSmall,
-        )
+        InterpretedRow(
+            InterpretedIndex.NEI,
+            nei?.let { String.format(Locale.getDefault(), "%.2f", it) },
+            details.neiInterpretation,
+        ) { shownTable = it }
         Text(
             stringResource(if (nei == null) R.string.nei_needs_area else R.string.nei_note),
             style = MaterialTheme.typography.bodySmall,
@@ -215,6 +224,7 @@ private fun ResultContent(details: ResultDetails, onSelectArea: ((AreaType) -> U
         if (repartition == null) {
             EmptyState(stringResource(R.string.rne_unknown))
         } else {
+            InterpretedRow(InterpretedIndex.RNE, value = null, details.rneInterpretation) { shownTable = it }
             val total = repartition.values.sum()
             for ((levelClass, count) in repartition) ShareBar(levelClass, count.toDouble() / total)
             Text(
@@ -232,6 +242,47 @@ private fun ResultContent(details: ResultDetails, onSelectArea: ((AreaType) -> U
         ?: Section(title = stringResource(R.string.quality_reasons)) { EmptyState(stringResource(R.string.quality_reasons_unknown)) }
 
     exports()
+
+    shownTable?.let { index ->
+        val current = when (index) {
+            InterpretedIndex.NC -> details.ncInterpretation
+            InterpretedIndex.NPL -> details.nplInterpretation
+            InterpretedIndex.TNI -> details.tniInterpretation
+            InterpretedIndex.NEI -> details.neiInterpretation
+            InterpretedIndex.RNE -> details.rneInterpretation
+        }
+        InterpretationDialog(index, current) { shownTable = null }
+    }
+}
+
+/**
+ * An index with its value and interpretation class; tapping opens the index's table. Without a value
+ * it says "Not available" and shows no class. RNE has no single value: its row is the class alone,
+ * above the bars.
+ */
+@Composable
+private fun InterpretedRow(index: InterpretedIndex, value: String?, indexClass: IndexClass?, onShowTable: (InterpretedIndex) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(
+                onClickLabel = stringResource(R.string.interpretation_show_table, stringResource(index.title)),
+                role = Role.Button,
+            ) { onShowTable(index) }
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (index != InterpretedIndex.RNE) {
+            ReadingRow(stringResource(index.title), value ?: stringResource(R.string.not_available), style = ReadingSmall)
+        }
+        if (indexClass != null && (value != null || index == InterpretedIndex.RNE)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ClassMark(indexClass, Modifier.weight(1f))
+                Icon(Icons.Outlined.Info, null, Modifier.size(18.dp), tint = appColors.secondaryText)
+            }
+        }
+    }
 }
 
 @Composable

@@ -2,6 +2,10 @@ package com.ahmedabad.noisemeter.storage
 
 import com.ahmedabad.noisemeter.assessment.differenceFromLimit
 import com.ahmedabad.noisemeter.assessment.healthRisks
+import com.ahmedabad.noisemeter.assessment.ncClass
+import com.ahmedabad.noisemeter.assessment.neiClass
+import com.ahmedabad.noisemeter.assessment.nplClass
+import com.ahmedabad.noisemeter.assessment.tniClass
 import com.ahmedabad.noisemeter.assessment.noiseExposureIndex
 import com.ahmedabad.noisemeter.measurement.RecordedSample
 import com.ahmedabad.noisemeter.ui.LevelClass
@@ -126,6 +130,13 @@ fun MeasurementRecord.writeInfo(out: Appendable, options: ExportOptions = Export
         *LevelClass.entries.map { levelClass ->
             "rne_${RNE_RANGES.getValue(levelClass)}_pct" to seconds?.let { 100.0 * repartition.getValue(levelClass) / it }?.fixed(1)
         }.toTypedArray(),
+        // Interpretation classes (the app's own, not CPCB rules), as stable codes.
+        "nc_class" to ncClass(results.noiseClimate).code,
+        "tni_class" to tniClass(results.trafficNoiseIndex).code,
+        "npl_class" to nplClass(results.noisePollutionLevel).code,
+        "npl_annoyed" to nplClass(results.noisePollutionLevel).annoyedCode,
+        "nei_class" to limitDb?.let { neiClass(results.laeq, it).code },
+        "rne_class" to repartition?.let { LevelClass.interpretRepartition(it).code },
         "who_long_term_risks" to healthRisks(results.laeq, period).joinToString(" ").ifEmpty { "none" },
         QUALITY_SCORE to quality.score,
         "quality_findings" to quality.findings.joinToString(" "),

@@ -2,7 +2,12 @@ package com.ahmedabad.noisemeter.results
 
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.assessment.LimitPeriod
+import com.ahmedabad.noisemeter.assessment.NcClass
+import com.ahmedabad.noisemeter.assessment.NeiClass
+import com.ahmedabad.noisemeter.assessment.NplClass
 import com.ahmedabad.noisemeter.assessment.QualityFinding
+import com.ahmedabad.noisemeter.assessment.RneClass
+import com.ahmedabad.noisemeter.assessment.TniClass
 import com.ahmedabad.noisemeter.storage.SavedMeasurement
 import com.ahmedabad.noisemeter.storage.SavedPosition
 import com.ahmedabad.noisemeter.storage.parseCsvLine
@@ -54,6 +59,11 @@ class SavedDetailsTest {
         val repartition = details.repartition!!
         assertEquals(3, repartition.getValue(LevelClass.LOUD)) // 61, 62 and 63 dB(A), one per second
         assertEquals(3, repartition.values.sum())
+        assertEquals(NcClass.PURE_RESIDENTIAL_SILENCE, details.ncInterpretation)
+        assertEquals(NplClass.ACCEPTABLE, details.nplInterpretation)
+        assertEquals(TniClass.ACCEPTABLE_LOW_ANNOYANCE, details.tniInterpretation)
+        assertEquals(NeiClass.HIGH, details.neiInterpretation)
+        assertEquals(RneClass.MODERATE_URBAN_COMMERCIAL, details.rneInterpretation)
     }
 
     @Test
@@ -69,6 +79,9 @@ class SavedDetailsTest {
         assertEquals(0, details.levels.size)
         assertNull(details.noiseExposureIndex)
         assertNull(details.repartition)
+        assertNull(details.ncInterpretation)
+        assertNull(details.neiInterpretation)
+        assertNull(details.rneInterpretation)
     }
 
     @Test

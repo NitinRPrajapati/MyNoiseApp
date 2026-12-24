@@ -13,6 +13,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.ahmedabad.noisemeter.R
+import com.ahmedabad.noisemeter.assessment.InterpretationTable
+import com.ahmedabad.noisemeter.assessment.InterpretedIndex
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.assessment.label
 import com.ahmedabad.noisemeter.calibration.Calibration
@@ -40,6 +42,13 @@ fun MethodsAndLimitsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             }
             Note(R.string.cpcb_table_note)
             Note(R.string.limit_note)
+        }
+        Section(title = stringResource(R.string.interpretation_title)) {
+            Note(R.string.interpretation_note)
+            for (index in InterpretedIndex.entries) {
+                Text(stringResource(index.title), style = MaterialTheme.typography.titleSmall)
+                InterpretationTable(index, current = null)
+            }
         }
         Section(title = stringResource(R.string.formulas_title)) {
             Formula(R.string.formula_laeq_name, R.string.formula_laeq)

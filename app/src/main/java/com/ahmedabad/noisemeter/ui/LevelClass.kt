@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import com.ahmedabad.noisemeter.R
 import com.ahmedabad.noisemeter.acoustics.NoiseIndices
+import com.ahmedabad.noisemeter.assessment.RneClass
+import com.ahmedabad.noisemeter.assessment.rneClass
 
 /**
  * Bands of LAeq in dB(A) used for colour throughout the app: map, saved list, results. They are general
@@ -49,5 +51,9 @@ enum class LevelClass(
             if (levels.isEmpty() || intervalMillis == null || intervalMillis <= 0 || 1000 % intervalMillis != 0) return null
             return counts(NoiseIndices.oneSecondLevels(levels, 1000 / intervalMillis))
         }
+
+        /** The RNE class of a [repartition]. */
+        fun interpretRepartition(repartition: Map<LevelClass, Int>): RneClass =
+            rneClass(IntArray(entries.size) { repartition.getValue(entries[it]) })
     }
 }

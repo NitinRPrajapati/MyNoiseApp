@@ -18,7 +18,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.ahmedabad.noisemeter"
+        applicationId = "com.environment.noisemeter"
         minSdk = 28
         targetSdk = 37
         versionCode = 1

@@ -24,11 +24,11 @@ Use `.\gradlew.bat` in PowerShell, `./gradlew` in Bash.
 
 ## Build setup
 
-- Single `:app` module, Kotlin and Jetpack Compose (Material 3), no XML layouts. Package and application ID are `com.ahmedabad.noisemeter`, although the project and theme are named MyNoiseApp.
+- Single `:app` module, Kotlin and Jetpack Compose (Material 3), no XML layouts. The application ID (Play Store, permanent) is `com.environment.noisemeter`; the code package and `namespace` are `com.ahmedabad.noisemeter`; the project and theme are named MyNoiseApp.
 - minSdk 28, compileSdk and targetSdk 37.
 - AGP 9 has built-in Kotlin support, so `org.jetbrains.kotlin.android` is deliberately not applied; only the Compose compiler plugin is.
 - Dependencies and versions go in `gradle/libs.versions.toml`. Repositories can only be declared in `settings.gradle.kts` (`FAIL_ON_PROJECT_REPOS`).
-- Release builds run R8 through the `optimization { }` block, limited by `packageScope` to `androidx`, `kotlin` and `kotlinx`. Keep rules live in `app/src/main/keepRules/`, not `proguard-rules.pro`.
+- Release builds run R8 through the `optimization { }` block, limited by `packageScope` to `androidx`, `kotlin` and `kotlinx`. Keep rules live in `app/src/main/keepRules/`, not `proguard-rules.pro`. `-dontobfuscate` is there on purpose: with renaming, the release build crashed at launch. Debug builds skip R8, so run the release build on a device or emulator before publishing.
 - Release signing reads `keystore.properties` in the project root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). It and the key are never committed; without the file the release build is unsigned. `:app:bundleRelease` builds the Play Store bundle.
 - The configuration cache is enabled, so custom build logic must be compatible with it.
 

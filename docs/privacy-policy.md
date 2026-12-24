@@ -2,7 +2,7 @@
 
 **Effective date:** 24 December 2026
 
-This policy covers the Android app MyNoiseApp (`com.ahmedabad.noisemeter`), developed by Nitin Prajapati. MyNoiseApp measures environmental noise with the phone's microphone and marks each reading with its place and time.
+This policy covers the Android app MyNoiseApp (`com.environment.noisemeter`), developed by Nitin Prajapati. MyNoiseApp measures environmental noise with the phone's microphone and marks each reading with its place and time.
 
 ## Summary
 

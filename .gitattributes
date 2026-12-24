@@ -1,0 +1,2 @@
+# Golden export files are compared byte for byte: never convert their line endings.
+app/src/test/resources/golden/** -text

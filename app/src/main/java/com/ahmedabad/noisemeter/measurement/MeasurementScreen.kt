@@ -125,7 +125,6 @@ private enum class ViewTab(@param:StringRes val label: Int) {
     TIME(R.string.tab_time),
     SPECTRUM(R.string.tab_spectrum),
     SPECTROGRAM(R.string.tab_spectrogram),
-    MAP(R.string.tab_map),
 }
 
 internal val BANDS = ThirdOctaveBand.forSampleRate(Microphone.SAMPLE_RATE)
@@ -173,7 +172,11 @@ internal fun MeasurementContent(
             }
         }
 
-        Views(state, location, limitDb)
+        Section(title = stringResource(R.string.tab_map)) {
+            NoiseMap(location, state.track, Modifier.fillMaxWidth().height(240.dp))
+        }
+
+        Charts(state, limitDb)
 
         Section {
             LocationReadings(location, state.heightM)
@@ -263,9 +266,9 @@ private fun Warnings(state: MeasurementUiState, location: LocationState, nowMill
     }
 }
 
-/** Time, Spectrum, Spectrogram and Map, one at a time. */
+/** Time, Spectrum and Spectrogram, one at a time. */
 @Composable
-private fun Views(state: MeasurementUiState, location: LocationState, limitDb: Int?) {
+private fun Charts(state: MeasurementUiState, limitDb: Int?) {
     var selected by rememberSaveable { mutableStateOf(ViewTab.TIME) }
     Section {
         SecondaryScrollableTabRow(selected.ordinal, edgePadding = 0.dp, containerColor = appColors.surface) {
@@ -285,7 +288,6 @@ private fun Views(state: MeasurementUiState, location: LocationState, limitDb: I
             ViewTab.TIME -> LevelChart(chart, fill, limitDb = limitDb, laeqDb = state.reading?.laeqDb?.takeIf { chart != null })
             ViewTab.SPECTRUM -> SpectrumChart(chart, BANDS, fill)
             ViewTab.SPECTROGRAM -> SpectrogramChart(chart, BANDS, fill)
-            ViewTab.MAP -> NoiseMap(location, state.track, fill)
         }
     }
 }

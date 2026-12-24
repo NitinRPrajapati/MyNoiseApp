@@ -96,7 +96,7 @@ Stop → `MeasurementRecord` → `MeasurementStore.save` writes one folder per m
 
 ## Charts package
 
-`MeasurementSession.recent` → `liveChart` (last 60 s, every 0.5 s), or `wholeChart` after Stop → `ChartData` in the UI state → `LevelChart`, `SpectrumChart`, `SpectrogramChart`, shown in tabs beside the map.
+`MeasurementSession.recent` → `liveChart` (last 30 s, every 0.5 s), or `wholeChart` after Stop → `ChartData` in the UI state → `LevelChart`, `SpectrumChart`, `SpectrogramChart`, shown in tabs on Measure, below the map, which has its own section.
 
 - Drawn with Compose `Canvas`; there is no chart library.
 - The time axis counts measured time, so pauses take no space.

@@ -60,13 +60,14 @@ import org.maplibre.android.style.layers.PropertyFactory.fillOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.textAllowOverlap
-import org.maplibre.android.style.layers.PropertyFactory.textAnchor
+import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.textColor
 import org.maplibre.android.style.layers.PropertyFactory.textField
 import org.maplibre.android.style.layers.PropertyFactory.textFont
 import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
 import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
-import org.maplibre.android.style.layers.PropertyFactory.textOffset
+import org.maplibre.android.style.layers.PropertyFactory.textRadialOffset
+import org.maplibre.android.style.layers.PropertyFactory.textVariableAnchor
 import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -442,12 +443,15 @@ private fun Style.addMarkerLayers(labelColor: Int, haloColor: Int) {
             textField(Expression.get(LABEL)),
             textFont(arrayOf("Noto Sans Regular")), // a font the map style provides
             textSize(13f),
-            textAnchor("top"),
-            textOffset(arrayOf(0f, 0.9f)),
+            // Each label tries these sides of its point in turn; one that collides with another
+            // label everywhere is hidden until the map is zoomed in. The points always show.
+            textVariableAnchor(arrayOf("top", "bottom", "left", "right")),
+            textRadialOffset(0.9f),
             textColor(labelColor),
             textHaloColor(haloColor),
             textHaloWidth(1.5f),
-            textAllowOverlap(true),
+            textAllowOverlap(false),
+            textIgnorePlacement(false),
         ),
     )
 }

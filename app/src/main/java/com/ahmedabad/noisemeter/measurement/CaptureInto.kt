@@ -18,12 +18,12 @@ suspend fun Microphone.captureInto(
     onClipped: () -> Unit = {},
     onReading: (LiveReading) -> Unit,
 ): Int {
-    val sampler = LeqSampler(Microphone.SAMPLE_RATE, SamplingMode.FAST)
+    val feed = SessionFeed(session, onReading)
     var silenced = false
     return try {
         capture { chunk ->
             if (chunk.any { abs(it) >= CLIP_LEVEL }) onClipped()
-            sampler.process(chunk) { block -> session.add(block)?.let(onReading) }
+            feed.add(chunk)
         }
         R.string.message_mic_failed
     } catch (_: MicrophoneSilencedException) {
@@ -35,5 +35,38 @@ suspend fun Microphone.captureInto(
         R.string.message_permission_needed
     } finally {
         session.onCaptureEnded(silenced)
+    }
+}
+
+/**
+ * Turns the 0.1 s chunks of one capture into blocks for [session].
+ *
+ * A chunk of pure digital silence is never real sound, so it is withheld and ends what came before it:
+ * the chunks at either edge may be partly silent and would pass for a very quiet moment. This happens at
+ * the first silent chunk, so that it also holds if the user stops, or the sound returns, before
+ * [MAX_SILENT_CHUNKS] in a row show that the microphone is blocked.
+ */
+internal class SessionFeed(
+    private val session: MeasurementSession,
+    private val onReading: (LiveReading) -> Unit,
+) {
+    private var sampler = LeqSampler(Microphone.SAMPLE_RATE, SamplingMode.FAST)
+    private var silentChunks = 0
+
+    fun add(chunk: FloatArray) {
+        if (chunk.any { it != 0f }) {
+            silentChunks = 0
+            sampler.process(chunk) { block -> session.add(block)?.let(onReading) }
+            return
+        }
+        if (++silentChunks == 1) {
+            session.onCaptureEnded(silenced = true)
+            sampler = LeqSampler(Microphone.SAMPLE_RATE, SamplingMode.FAST) // without the sound before the gap
+        }
+        if (silentChunks >= MAX_SILENT_CHUNKS) throw MicrophoneSilencedException()
+    }
+
+    private companion object {
+        const val MAX_SILENT_CHUNKS = 10
     }
 }

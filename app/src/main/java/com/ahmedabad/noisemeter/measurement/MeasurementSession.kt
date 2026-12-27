@@ -73,7 +73,7 @@ class MeasurementSession(
         IndexedValue(maxOf(0, recorded.size - count), recorded.takeLast(count).map { it.level })
 
     /**
-     * Call whenever capture ends, before it may start again. An incomplete sample is dropped, so that
+     * Call whenever capture ends or is interrupted, before the next block. An incomplete sample is dropped, so that
      * none spans the gap. If the microphone went silent ([silenced]), the samples touching the last
      * 0.5 s are dropped too: they may hold its cut-off, which would pass for a very quiet moment.
      */

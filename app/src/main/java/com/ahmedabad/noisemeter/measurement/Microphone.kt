@@ -42,8 +42,8 @@ class Microphone(context: Context, val inputPath: InputPath) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
 
     /**
-     * Records until cancelled, calling [onChunk] on a background thread. The array is reused between
-     * calls. Chunks of pure digital silence are never real sound, so they are withheld.
+     * Records until cancelled, calling [onChunk] every 0.1 s on a background thread. The array is
+     * reused between calls. What [onChunk] throws ends the recording.
      */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     suspend fun capture(onChunk: (FloatArray) -> Unit): Unit = withContext(Dispatchers.Default) {
@@ -55,17 +55,11 @@ class Microphone(context: Context, val inputPath: InputPath) {
                 throw MicrophoneException("Recording did not start")
             }
             val chunk = FloatArray(SAMPLE_RATE / CHUNKS_PER_SECOND)
-            var silentChunks = 0
             while (true) {
                 ensureActive()
                 val read = record.read(chunk, 0, chunk.size, AudioRecord.READ_BLOCKING)
                 if (read != chunk.size) throw MicrophoneException("Read returned $read")
-                if (chunk.all { it == 0f }) {
-                    if (++silentChunks >= MAX_SILENT_CHUNKS) throw MicrophoneSilencedException()
-                } else {
-                    silentChunks = 0
-                    onChunk(chunk)
-                }
+                onChunk(chunk)
             }
         } finally {
             effects.forEach { it.release() }
@@ -119,6 +113,5 @@ class Microphone(context: Context, val inputPath: InputPath) {
         fun resolveInputPath(context: Context, preferred: InputPath?): InputPath =
             availableInputPaths(context).let { available -> preferred?.takeIf { it in available } ?: available.first() }
         private const val CHUNKS_PER_SECOND = 10
-        private const val MAX_SILENT_CHUNKS = 10
     }
 }

@@ -43,24 +43,65 @@ class MeasurementSession(
     private var blockCount = 0L
     private var energySum = 0.0
 
+    /** Samples from this index on belong to the capture in progress. */
+    private var captureStart = 0
+
+    /** Lowest completed sample so far; null before the first. */
+    var minDb: Double? = null
+        @Synchronized get
+        private set
+
+    /** Highest completed sample so far; null before the first. */
+    var maxDb: Double? = null
+        @Synchronized get
+        private set
+
     /** Recorded samples at the chosen sampling duration, offset included. */
     val samples: List<RecordedSample> @Synchronized get() = recorded.toList()
 
-    /** Recorded samples from index [first] to the latest. */
+    /**
+     * Recorded samples from index [first], without those that [onCaptureEnded] could still discard.
+     * What has been returned once is therefore never taken back.
+     */
     @Synchronized
-    fun samplesFrom(first: Int): List<RecordedSample> = recorded.drop(first)
+    fun settledSamplesFrom(first: Int): List<RecordedSample> =
+        recorded.subList(0, recorded.size - unsettledSamples()).drop(first)
 
     /** The last [count] samples at most, and the index of the first of them. */
     @Synchronized
     fun recent(count: Int): IndexedValue<List<LevelSample>> =
         IndexedValue(maxOf(0, recorded.size - count), recorded.takeLast(count).map { it.level })
 
-    /** Call when capture restarts after a pause, so that no sample spans the gap. */
+    /**
+     * Call whenever capture ends, before it may start again. An incomplete sample is dropped, so that
+     * none spans the gap. If the microphone went silent ([silenced]), the samples touching the last
+     * 0.5 s are dropped too: they may hold its cut-off, which would pass for a very quiet moment.
+     */
     @Synchronized
-    fun onCaptureRestarted() {
+    fun onCaptureEnded(silenced: Boolean) {
+        if (silenced) repeat(unsettledSamples()) { recorded.removeAt(recorded.lastIndex) }
+        captureStart = recorded.size
         window.clear()
         pendingBlocks = 0
         warmUpBlocks = WARM_UP_BLOCKS
+        // From the samples that are left, so that the live values agree with result().
+        blockCount = recorded.size.toLong() * blocksPerSample
+        energySum = recorded.sumOf { dbToEnergy(it.level.laeqDb) } * blocksPerSample
+        minDb = recorded.minOfOrNull { it.level.laeqDb }
+        maxDb = recorded.maxOfOrNull { it.level.laeqDb }
+    }
+
+    /** How many of the latest samples touch the last [CUT_OFF_BLOCKS] of the capture in progress. */
+    private fun unsettledSamples(): Int {
+        val blocks = maxOf(0, CUT_OFF_BLOCKS - pendingBlocks)
+        return minOf((blocks + blocksPerSample - 1) / blocksPerSample, recorded.size - captureStart)
+    }
+
+    /** The reading to show while capture is stopped; null before the first complete sample. */
+    @Synchronized
+    fun pausedReading(): LiveReading? {
+        val last = recorded.lastOrNull() ?: return null
+        return LiveReading(last.level.laeqDb, energyToDb(energySum / blockCount), blockCount * BLOCK_MILLIS)
     }
 
     /** Adds a 0.125 s block; returns a reading when the display is due for a refresh. */
@@ -78,7 +119,10 @@ class MeasurementSession(
         energySum += dbToEnergy(window.last().laeqDb)
 
         if (++pendingBlocks == blocksPerSample) {
-            recorded += RecordedSample(average(window), currentTag())
+            val level = average(window)
+            recorded += RecordedSample(level, currentTag())
+            minDb = minOf(minDb ?: level.laeqDb, level.laeqDb)
+            maxDb = maxOf(maxDb ?: level.laeqDb, level.laeqDb)
             pendingBlocks = 0
         }
         if (blockCount % BLOCKS_PER_REFRESH != 0L) return null
@@ -98,6 +142,7 @@ class MeasurementSession(
         val BLOCK_MILLIS = SamplingMode.FAST.durationMillis
         const val BLOCKS_PER_REFRESH = 4
         const val WARM_UP_BLOCKS = 4
+        const val CUT_OFF_BLOCKS = 4
     }
 }
 

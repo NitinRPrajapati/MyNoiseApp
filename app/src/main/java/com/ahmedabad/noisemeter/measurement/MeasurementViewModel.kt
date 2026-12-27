@@ -82,20 +82,7 @@ private class ActiveMeasurement(
     val session: MeasurementSession,
     val journal: MeasurementJournal,
     val recordOf: (List<RecordedSample>) -> MeasurementRecord,
-) {
-    /** Samples already counted in the minimum and maximum. Only touched by the capture thread. */
-    var seenSamples = 0
-    var minDb = Double.POSITIVE_INFINITY
-    var maxDb = Double.NEGATIVE_INFINITY
-
-    fun countNewSamples() {
-        for (sample in session.samplesFrom(seenSamples)) {
-            minDb = minOf(minDb, sample.level.laeqDb)
-            maxDb = maxOf(maxDb, sample.level.laeqDb)
-            seenSamples++
-        }
-    }
-}
+)
 
 class MeasurementViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = AppSettings.get(application)
@@ -211,7 +198,7 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
             )
         }
         val started = ActiveMeasurement(
-            mic, session, store.openJournal(startedMillis, session::samplesFrom, recordOf), recordOf,
+            mic, session, store.openJournal(startedMillis, session::settledSamplesFrom, recordOf), recordOf,
         )
         active = started
         _state.value = cleared(before).copy(phase = Phase.RUNNING, inputPath = mic.inputPath)
@@ -220,7 +207,6 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
 
     fun resume() {
         val current = active ?: return
-        current.session.onCaptureRestarted()
         _state.update { it.copy(phase = Phase.RUNNING, message = null) }
         launchCapture(current)
     }
@@ -303,31 +289,49 @@ class MeasurementViewModel(application: Application) : AndroidViewModel(applicat
         val sampleMillis = _state.value.mode.durationMillis
         captureJob = viewModelScope.launch {
             previous?.cancelAndJoin() // the microphone must be released before it is reopened
-            val failure = current.microphone.captureInto(
-                target,
-                onClipped = { _state.update { it.copy(clippedAtMillis = System.currentTimeMillis()) } },
-            ) { reading ->
-                // Not on this thread, where a slow disk would hold up the microphone.
-                viewModelScope.launch(Dispatchers.IO) { current.journal.catchUp() }
-                val fix = location.value.fix
-                val (firstIndex, samples) = target.recent(LIVE_SPAN_MILLIS / sampleMillis)
-                val chart = liveChart(samples, firstIndex, sampleMillis)
-                current.countNewSamples()
-                val minDb = current.minDb.takeIf { it.isFinite() }
-                val maxDb = current.maxDb.takeIf { it.isFinite() }
-                _state.update {
-                    if (it.phase != Phase.RUNNING) return@update it
-                    it.copy(
-                        reading = reading,
-                        minDb = minDb,
-                        maxDb = maxDb,
-                        track = it.track.extendedWith(fix, reading.leqDb),
-                        chart = chart,
-                        period = LimitPeriod.at(System.currentTimeMillis()),
-                    )
+            val failure = try {
+                current.microphone.captureInto(
+                    target,
+                    onClipped = { _state.update { it.copy(clippedAtMillis = System.currentTimeMillis()) } },
+                ) { reading ->
+                    // Not on this thread, where a slow disk would hold up the microphone.
+                    viewModelScope.launch(Dispatchers.IO) { current.journal.catchUp() }
+                    val fix = location.value.fix
+                    val chart = recentChart(target, sampleMillis)
+                    val minDb = target.minDb
+                    val maxDb = target.maxDb
+                    _state.update {
+                        if (it.phase != Phase.RUNNING) return@update it
+                        it.copy(
+                            reading = reading,
+                            minDb = minDb,
+                            maxDb = maxDb,
+                            track = it.track.extendedWith(fix, reading.leqDb),
+                            chart = chart,
+                            period = LimitPeriod.at(System.currentTimeMillis()),
+                        )
+                    }
                 }
+            } finally {
+                showPaused(current, sampleMillis) // also when paused by cancelling this job
             }
             pause(failure)
         }
+    }
+
+    /** Shows the samples since the last refresh too, so that a paused screen agrees with the results. */
+    private fun showPaused(current: ActiveMeasurement, sampleMillis: Int) {
+        if (active !== current) return // stopped: the results are on screen
+        viewModelScope.launch(Dispatchers.IO) { current.journal.catchUp() }
+        val session = current.session
+        val chart = recentChart(session, sampleMillis)
+        _state.update {
+            it.copy(reading = session.pausedReading(), minDb = session.minDb, maxDb = session.maxDb, chart = chart)
+        }
+    }
+
+    private fun recentChart(session: MeasurementSession, sampleMillis: Int): ChartData? {
+        val (firstIndex, samples) = session.recent(LIVE_SPAN_MILLIS / sampleMillis)
+        return liveChart(samples, firstIndex, sampleMillis)
     }
 }

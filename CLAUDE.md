@@ -60,8 +60,9 @@ Pure Kotlin with no Android imports, so it runs in JVM tests. Flow: audio chunks
 - `LeqSampler` always runs in FAST mode here; `MeasurementSession` builds slow samples from eight 0.125 s blocks, so the display can refresh every 0.5 s in both modes.
 - `InputPath.nominalOffsetDb` converts digital level to an *estimated* dB SPL using the sensitivity in Android's Compatibility Definition. `MeasurementSession` adds its offset to every level: nominal offset + calibration gain when measuring, nominal offset only when calibrating, so an old gain never leaks into a new one.
 - The source is chosen in Settings (`AppSettings.inputPath`; null means the best available): `UNPROCESSED` where the device supports it, otherwise `VOICE_RECOGNITION` with platform effects disabled. `Microphone.resolveInputPath` falls back when the chosen one is not offered. A measurement keeps the source it started with.
-- `captureInto` reports clipping (a sample at 0.999 of full scale or more) through `onClipped`; it only warns, levels are computed as before. Lmin and Lmax while measuring are tracked in the ViewModel from completed samples.
+- `captureInto` reports clipping (a sample at 0.999 of full scale or more) through `onClipped`; it only warns, levels are computed as before. `MeasurementSession` tracks Lmin and Lmax from completed samples.
 - The first 0.5 s after each start or resume is discarded (microphone clicks, filter settling), and no sample spans a pause.
+- `captureInto` calls `MeasurementSession.onCaptureEnded` however capture ends. It recalculates the live values from the recorded samples, so a paused screen agrees with the results. If the microphone went silent it also discards the samples touching the last 0.5 s, which may hold the cut-off (a false Lmin). The journal only appends, so it reads `settledSamplesFrom`, which holds those samples back until they are certain.
 - Android silences the microphone for background apps, so measuring pauses when the activity stops. Continuous pure digital zeros also pause it, which is what an emulator with its microphone off produces.
 
 ## Calibration package
@@ -95,7 +96,7 @@ Stop → `MeasurementRecord` → `MeasurementStore.save` writes one folder per m
 - `SavedDetails.kt` reads a saved measurement back (all `_info.csv` rows, the LAeq and position columns of the CSV) for the Result page and the saved list. Values missing from older files stay unknown.
 - `docs/privacy-policy.md` is the public policy for the Play Store. Keep it, the in-app Privacy page and the backup rules in `res/xml` in step with what the app does. The rules also exclude `mbgl-offline.db`, MapLibre's map cache in `filesDir`; check that name when its version changes.
 - The `measurements` folder name is repeated in `res/xml` (FileProvider paths and cloud backup exclusions).
-- While measuring, `MeasurementJournal` appends new samples every 0.5 s to a hidden binary file in the same folder. `save` deletes it after success; `recover` (at launch) turns any left by a killed process into a normal saved measurement. Change its `VERSION` whenever the format changes, and add new `RecordedSample` or `MeasurementRecord` inputs to it.
+- While measuring, `MeasurementJournal` appends new settled samples every 0.5 s to a hidden binary file in the same folder. `save` deletes it after success; `recover` (at launch) turns any left by a killed process into a normal saved measurement. Change its `VERSION` whenever the format changes, and add new `RecordedSample` or `MeasurementRecord` inputs to it.
 
 ## Charts package
 

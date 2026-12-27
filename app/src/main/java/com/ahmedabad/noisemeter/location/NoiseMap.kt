@@ -410,14 +410,12 @@ private fun Style.addTrackLayers(positionColor: Int) {
     addSource(GeoJsonSource(POSITION))
     addLayer(FillLayer(ACCURACY, ACCURACY).withProperties(fillColor(positionColor), fillOpacity(0.15f)))
     addLayer(LineLayer(ACCURACY + "_edge", ACCURACY).withProperties(lineColor(positionColor), lineWidth(1f)))
+    // The white outline is a layer of its own below all the colours. As a stroke on each point it would
+    // cover the colour of the point before, because at walking speed points are only about 1 m apart.
     addLayer(
-        CircleLayer(TRACK, TRACK).withProperties(
-            circleRadius(6f),
-            circleColor(levelColor(LEQ)),
-            circleStrokeColor(AndroidColor.WHITE),
-            circleStrokeWidth(1f),
-        ),
+        CircleLayer(TRACK + "_outline", TRACK).withProperties(circleRadius(7f), circleColor(AndroidColor.WHITE)),
     )
+    addLayer(CircleLayer(TRACK, TRACK).withProperties(circleRadius(6f), circleColor(levelColor(LEQ))))
     addLayer(
         CircleLayer(POSITION, POSITION).withProperties(
             circleRadius(8f),

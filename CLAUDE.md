@@ -81,7 +81,7 @@ Pure Kotlin with no Android imports, so it runs in JVM tests. Flow: audio chunks
 - Uses the platform GPS provider, not Google's fused location, so there is no Play Services dependency. `fix` becomes null after 5 s without an update; samples are still recorded, with a null fix.
 - `headingDeg` is where the phone points (true north), not the direction of travel.
 - The map is MapLibre with OpenFreeMap tiles (no key). The OpenGL artifact is chosen on purpose for older phones. The credit text on the map is a licence requirement: do not remove it.
-- The track has one point per GPS fix, not per sample. Its colour ranges are general, not CPCB limits.
+- The track has one point per GPS fix, not per sample. Its colour ranges are general, not CPCB limits. Its white outline is a separate layer below the colours, so that close points do not hide each other's colour.
 
 ## Storage package
 

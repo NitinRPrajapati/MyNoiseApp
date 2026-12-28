@@ -67,3 +67,11 @@ Category: **All Other App Types**
 | Web browser or search engine | No | Links open in the phone's own browser |
 | Mainly a news or educational product | No | It is a measuring tool |
 | Features content that is not part of the initial download | Yes | Map images come from OpenFreeMap; answer No to follow-up questions about sensitive material |
+
+## Health apps
+
+Not needed while the app is only on internal testing; required from closed testing onwards.
+
+Answer: **My app doesn't provide any health features**. This is true only while the app and its listing
+contain no health information. WHO health effects were removed before the first release, because Google
+may ask for an organisation account for health apps.

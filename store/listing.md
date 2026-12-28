@@ -34,7 +34,6 @@ SEE THE SOUND
 
 UNDERSTAND THE RESULT
 • Compare with the day and night limits for industrial, commercial, residential and silence areas, from India's Noise Pollution (Regulation and Control) Rules, 2000
-• Read about the health risks of long-term noise exposure, based on World Health Organization guidelines
 • Get a quality score that shows what may have affected your measurement
 • Follow the built-in guide to measuring well
 
@@ -57,11 +56,9 @@ FREE SOFTWARE
 MyNoiseApp is open source under the GNU GPL, version 3.
 
 PLEASE NOTE
-MyNoiseApp is an independent app. It is not affiliated with or endorsed by the Central Pollution Control Board (CPCB), the World Health Organization or any government body.
+MyNoiseApp is an independent app. It is not affiliated with or endorsed by the Central Pollution Control Board (CPCB) or any government body.
 
 Results are indicative: they do not replace a certified sound level meter and are not suitable as legal evidence. The legal limits apply to the average over a whole day or night, so a short measurement cannot prove that a limit was met or exceeded.
-
-MyNoiseApp is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Its health information is general; consult a healthcare professional for medical advice, diagnosis or treatment.
 
 Source of the limits: Noise Pollution (Regulation and Control) Rules, 2000, published by CPCB
 Rules (PDF): https://cpcb.gov.in/backend/storage/medias/2v1RrwehQxPS5PSNqNoO.pdf

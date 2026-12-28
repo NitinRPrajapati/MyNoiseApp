@@ -76,7 +76,6 @@ fun AboutScreen(onOpenLicences: () -> Unit, onOpenAppLicence: () -> Unit, onBack
                 TextButton({ uri.openUri(CC_BY_URL) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.about_cc_by_link)) }
             }
             BodyText(stringResource(R.string.about_cpcb))
-            BodyText(stringResource(R.string.about_who))
         }
         Section(title = stringResource(R.string.about_disclaimer_title)) {
             Text(stringResource(R.string.disclaimer), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)

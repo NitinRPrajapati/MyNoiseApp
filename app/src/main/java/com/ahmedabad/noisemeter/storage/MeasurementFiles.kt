@@ -1,7 +1,6 @@
 package com.ahmedabad.noisemeter.storage
 
 import com.ahmedabad.noisemeter.assessment.differenceFromLimit
-import com.ahmedabad.noisemeter.assessment.healthRisks
 import com.ahmedabad.noisemeter.assessment.ncClass
 import com.ahmedabad.noisemeter.assessment.neiClass
 import com.ahmedabad.noisemeter.assessment.nplClass
@@ -137,7 +136,6 @@ fun MeasurementRecord.writeInfo(out: Appendable, options: ExportOptions = Export
         "npl_annoyed" to nplClass(results.noisePollutionLevel).annoyedCode,
         "nei_class" to limitDb?.let { neiClass(results.laeq, it).code },
         "rne_class" to repartition?.let { LevelClass.interpretRepartition(it).code },
-        "who_long_term_risks" to healthRisks(results.laeq, period).joinToString(" ").ifEmpty { "none" },
         QUALITY_SCORE to quality.score,
         "quality_findings" to quality.findings.joinToString(" "),
         "overall_level_weighting" to "A",

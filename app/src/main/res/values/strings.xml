@@ -89,21 +89,6 @@
     <string name="limit_night">Night limit (10 pm to 6 am)</string>
     <string name="limit_value">%1$d dB(A)</string>
     <string name="limit_note">Indicative only. The limit applies to the average over the whole day or night period, not to a short measurement.</string>
-    <string name="health_intro">If this is the usual noise level here, living with it for years raises the risk of:</string>
-    <string name="health_none">This level is below those that WHO links to long-term health effects of traffic noise.</string>
-    <string name="health_hearing">Hearing loss</string>
-    <string name="health_hearing_text">At this level, WHO\'s safe listening time for a whole week is about %1$s.</string>
-    <string name="health_heart">Heart disease</string>
-    <string name="health_heart_day_text">WHO found about 5 percent more heart disease at 59.3 dB of road traffic noise than at the lowest levels studied. The risk rises with the level.</string>
-    <string name="health_heart_night_text">WHO reports that the risk of heart and blood vessel disease increases above 55 dB at night.</string>
-    <string name="health_sleep">Disturbed sleep</string>
-    <string name="health_sleep_text">WHO recommends less than 45 dB of road traffic noise at night.</string>
-    <string name="health_annoyance">Annoyance and stress</string>
-    <string name="health_annoyance_text">WHO recommends less than 53 dB of road traffic noise, averaged over day, evening and night.</string>
-    <string name="health_hours">%1$s hours</string>
-    <string name="health_minutes">%1$d minutes</string>
-    <string name="health_under_a_minute">less than a minute</string>
-    <string name="health_note">General information, not medical advice. These are risks of long-term exposure; one short measurement cannot show harm to a person. Sources: WHO Environmental Noise Guidelines 2018, Night Noise Guidelines 2009, safe listening advice.</string>
     <string name="position_wrong">Hold the phone upright or with the screen facing up, so the microphone is free.</string>
     <string name="quality_very_poor">very poor</string>
     <string name="quality_poor">poor</string>
@@ -251,8 +236,6 @@
         <item quantity="one">Share of %1$d one-second LAeq value in each level range: RNE = n ÷ N × 100.</item>
         <item quantity="other">Share of %1$d one-second LAeq values in each level range: RNE = n ÷ N × 100.</item>
     </plurals>
-    <string name="health_heading">If this level is typical of this place</string>
-    <string name="health_unknown">Not available: the level or the time of day was not recorded.</string>
     <string name="quality_heading">Quality %1$d / 10, %2$s</string>
     <string name="quality_no_deductions">No points were lost.</string>
     <string name="quality_ok_mark">OK</string>
@@ -521,6 +504,5 @@
     <string name="about_tiles">Map tiles: OpenFreeMap, © OpenMapTiles. Map style: OSM Liberty, design under CC BY 4.0, from OpenFreeMap.</string>
     <string name="about_cc_by_link">Creative Commons Attribution 4.0 (CC BY 4.0)</string>
     <string name="about_cpcb">Noise limits: Central Pollution Control Board, Noise Pollution (Regulation and Control) Rules, 2000.</string>
-    <string name="about_who">Health effects: WHO Environmental Noise Guidelines for the European Region (2018), WHO Night Noise Guidelines for Europe (2009), and WHO safe listening advice.</string>
     <string name="about_disclaimer_title">Disclaimer</string>
 </resources>

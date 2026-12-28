@@ -114,7 +114,6 @@ class MeasurementStoreTest {
         assertTrue("cpcb_limit_db,45" in info)
         // GPS lost for 1 of 3 samples, half of the known speeds high, no position, 3 s long
         assertTrue("quality_score,4" in info)
-        assertTrue("who_long_term_risks,HEART SLEEP" in info)
         assertTrue("above_cpcb_limit_db,15.0" in info)
         assertTrue("calibration_method,CLASS_1_METER" in info)
         assertTrue("calibration_gain_db,-3.5" in info)

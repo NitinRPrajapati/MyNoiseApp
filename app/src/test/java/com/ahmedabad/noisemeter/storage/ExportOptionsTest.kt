@@ -19,7 +19,8 @@ import org.junit.Test
 
 /**
  * The golden files in test resources were written by the app before export options existed. Since
- * then the info file has only gained the NEI, RNE and interpretation rows, which [ADDED_INFO_ROWS] lists.
+ * then the info file has only gained the NEI, RNE and interpretation rows, which [ADDED_INFO_ROWS] lists,
+ * and lost the health effects row, [REMOVED_INFO_ROW].
  */
 class ExportOptionsTest {
     private val started = 1_766_000_000_000L
@@ -53,7 +54,8 @@ class ExportOptionsTest {
         assertEquals(golden("golden.csv"), written { record.writeCsv(it, ExportOptions()) })
         assertEquals(golden("golden.geojson"), written { record.writeGeoJson(it, ExportOptions()) })
         val info = written { record.writeInfo(it, ExportOptions()) }
-        assertEquals(golden("golden_info.csv"), info.split("\r\n").filterNot { it.substringBefore(',') in ADDED_INFO_ROWS }.joinToString("\r\n"))
+        val expected = golden("golden_info.csv").split("\r\n").filterNot { it.substringBefore(',') == REMOVED_INFO_ROW }
+        assertEquals(expected.joinToString("\r\n"), info.split("\r\n").filterNot { it.substringBefore(',') in ADDED_INFO_ROWS }.joinToString("\r\n"))
     }
 
     private fun infoRows(record: MeasurementRecord) =
@@ -91,6 +93,7 @@ class ExportOptionsTest {
     private companion object {
         val RNE_ROWS = listOf("rne_under_45_pct", "rne_45_55_pct", "rne_55_65_pct", "rne_65_75_pct", "rne_75_plus_pct")
         val CLASS_ROWS = listOf("nc_class", "tni_class", "npl_class", "npl_annoyed", "nei_class", "rne_class")
+        const val REMOVED_INFO_ROW = "who_long_term_risks"
         val ADDED_INFO_ROWS = listOf("noise_exposure_index", "rne_seconds") + RNE_ROWS + CLASS_ROWS
     }
 

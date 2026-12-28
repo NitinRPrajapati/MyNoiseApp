@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import com.ahmedabad.noisemeter.R
 import com.ahmedabad.noisemeter.assessment.AreaType
 import com.ahmedabad.noisemeter.assessment.ClassMark
-import com.ahmedabad.noisemeter.assessment.HealthSection
 import com.ahmedabad.noisemeter.assessment.IndexClass
 import com.ahmedabad.noisemeter.assessment.InterpretationDialog
 import com.ahmedabad.noisemeter.assessment.InterpretedIndex
@@ -256,9 +255,6 @@ private fun ResultContent(
             PlotView(kind, input, Modifier.fillMaxWidth().height(if (kind == PlotKind.MAP) 220.dp else 240.dp))
         }
     }
-
-    details.laeqDb?.let { laeq -> details.period?.let { HealthSection(laeq, it) } }
-        ?: Section(title = stringResource(R.string.health_heading)) { EmptyState(stringResource(R.string.health_unknown)) }
 
     details.quality?.let { QualitySection(it) }
         ?: Section(title = stringResource(R.string.quality_reasons)) { EmptyState(stringResource(R.string.quality_reasons_unknown)) }
